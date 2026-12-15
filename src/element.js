@@ -1,11 +1,11 @@
-import { GridEngine } from "./engine.js";
 import { Announcer, format, parseLabels } from "./announcer.js";
+import { GridEngine } from "./engine.js";
 import { keyAction } from "./keyboard.js";
 import {
     DRAG_THRESHOLD,
-    RESIZE_EDGES,
     dragTarget,
     measure,
+    RESIZE_EDGES,
     toGrid,
 } from "./pointer.js";
 
@@ -302,11 +302,11 @@ export class GridBoard extends HTMLElement {
 
     /**
      * @param {string} name
-     * @param {string|null} oldValue
+     * @param {string|null} _oldValue
      * @param {string|null} value
      * @returns {void}
      */
-    attributeChangedCallback(name, oldValue, value) {
+    attributeChangedCallback(name, _oldValue, value) {
         switch (name) {
             case "columns": {
                 const columns = Math.max(1, intAttr(this, "columns") ?? 12);

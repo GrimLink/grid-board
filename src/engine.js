@@ -854,7 +854,7 @@ export class GridEngine {
         this.nodes = [];
 
         nodes
-            .filter((node, index) => !isAuto(items[index]))
+            .filter((_node, index) => !isAuto(items[index]))
             .sort(readingOrder)
             .forEach((node) => {
                 this.constrain(node);
@@ -868,7 +868,7 @@ export class GridEngine {
         this.#settle();
 
         nodes
-            .filter((node, index) => isAuto(items[index]))
+            .filter((_node, index) => isAuto(items[index]))
             .forEach((node) => {
                 this.constrain(node);
                 Object.assign(

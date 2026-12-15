@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
 
 for (const editing of [false, true]) {
     test(`no axe violations in ${editing ? "edit" : "view"} mode`, async ({

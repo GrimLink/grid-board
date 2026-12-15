@@ -1,6 +1,6 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GridEngine, collides } from "../../src/engine.js";
+import { test } from "node:test";
+import { collides, GridEngine } from "../../src/engine.js";
 
 /**
  * Builds an engine with gravity and the given nodes already placed.

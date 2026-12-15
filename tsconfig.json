@@ -1,14 +1,14 @@
 {
-    "compilerOptions": {
-        "target": "es2022",
-        "module": "nodenext",
-        "lib": ["es2023", "dom", "dom.iterable"],
-        "allowJs": true,
-        "checkJs": true,
-        "strict": true,
-        "noEmit": true,
-        "skipLibCheck": true,
-        "types": []
-    },
-    "include": ["index.js", "src", "demo"]
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "nodenext",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "allowJs": true,
+    "checkJs": true,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["index.js", "src", "demo"]
 }

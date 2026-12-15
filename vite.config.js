@@ -1,5 +1,5 @@
-import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "vite";
 
 // Dev serves the whole repo, so the e2e fixtures and the demos share one server.
 // The build only ships the demos, for GitHub Pages.

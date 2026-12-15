@@ -84,6 +84,7 @@
         [data-grid-controls],
         [data-grid-control]
     )[hidden] {
+    /* biome-ignore lint/complexity/noImportantStyles: author display rules must not reveal hidden parts */
     display: none !important;
 }
 

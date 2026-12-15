@@ -1,31 +1,31 @@
 <!doctype html>
 <html lang="en">
 	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<title>grid-board fixture</title>
-		<link rel="stylesheet" href="/src/grid-board.css" />
+		<link rel="stylesheet" href="/src/grid-board.css">
 		<style>
-			body {
-				margin: 0;
-				padding: 10px;
-				font-family: system-ui, sans-serif;
-			}
-			grid-board {
-				--grid-cell-height: 100px;
-				--grid-gap: 10px;
-				max-inline-size: 820px;
-			}
-			[data-grid-item] {
-				box-sizing: border-box;
-				border: 1px solid;
-				padding: 8px;
-				background: canvas;
-			}
-			h2 {
-				margin: 0;
-				font-size: 1rem;
-			}
+		body {
+			margin: 0;
+			padding: 10px;
+			font-family: system-ui, sans-serif;
+		}
+		grid-board {
+			--grid-cell-height: 100px;
+			--grid-gap: 10px;
+			max-inline-size: 820px;
+		}
+		[data-grid-item] {
+			box-sizing: border-box;
+			border: 1px solid;
+			padding: 8px;
+			background: canvas;
+		}
+		h2 {
+			margin: 0;
+			font-size: 1rem;
+		}
 		</style>
 	</head>
 	<body>
@@ -81,36 +81,36 @@
 			</grid-board>
 		</main>
 		<script type="module">
-			import "/index.js";
+		import "/index.js";
 
-			window.leaked = [];
-			window.events = [];
-			window.addEventListener("keydown", (event) => {
-				if (event.key === "Enter" || event.key === "Escape") {
-					window.leaked.push(event.key);
-				}
-			});
-			[
-				"added",
-				"removed",
-				"change",
-				"movestart",
-				"moveend",
-				"resizestart",
-				"resizeend",
-				"pickup",
-				"drop",
-			].forEach((type) =>
-				document.addEventListener(`grid:${type}`, (event) =>
-					window.events.push({
-						type,
-						ids: (event.detail.items ?? [event.detail.item]).map(
-							(item) => item.id ?? item.dataset.gridItem,
-						),
-						cancelled: event.detail.cancelled,
-					}),
-				),
-			);
+		window.leaked = [];
+		window.events = [];
+		window.addEventListener("keydown", (event) => {
+			if (event.key === "Enter" || event.key === "Escape") {
+				window.leaked.push(event.key);
+			}
+		});
+		[
+			"added",
+			"removed",
+			"change",
+			"movestart",
+			"moveend",
+			"resizestart",
+			"resizeend",
+			"pickup",
+			"drop",
+		].forEach((type) =>
+			document.addEventListener(`grid:${type}`, (event) =>
+				window.events.push({
+					type,
+					ids: (event.detail.items ?? [event.detail.item]).map(
+						(item) => item.id ?? item.dataset.gridItem,
+					),
+					cancelled: event.detail.cancelled,
+				}),
+			),
+		);
 		</script>
 	</body>
 </html>

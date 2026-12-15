@@ -1,5 +1,5 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import { resizeRect } from "../../src/pointer.js";
 
 const rect = { x: 2, y: 2, w: 2, h: 2 };

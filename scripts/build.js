@@ -1,5 +1,5 @@
-import { build } from "esbuild";
 import { copyFile, mkdir, rm } from "node:fs/promises";
+import { build } from "esbuild";
 
 /**
  * Wraps an IIFE bundle so it also loads through AMD and CommonJS.
