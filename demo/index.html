@@ -1,30 +1,137 @@
 <!doctype html>
 <html lang="en">
 	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>grid-board demos</title>
-		<style>
-			body {
-				max-inline-size: 40rem;
-				margin: 3rem auto;
-				padding: 0 1rem;
-				font-family: system-ui, sans-serif;
-				line-height: 1.5;
-			}
-		</style>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>grid-board</title>
+		<meta
+			name="description"
+			content="An accessible dashboard grid as a custom element."
+		>
+		<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+		<link rel="stylesheet" href="./style.css">
 	</head>
 	<body>
-		<main>
-			<h1>grid-board demos</h1>
-			<p>
-				The same dashboard, styled two ways. The library only ships
-				layout CSS.
-			</p>
-			<ul>
-				<li><a href="./fylgja/">Fylgja CSS</a></li>
-				<li><a href="./tailwind/">Tailwind CSS</a></li>
-			</ul>
+		<header class="navbar container flex-wrap align gap">
+			<a href="./" class="brand flex align gap-sm" aria-current="page">
+				<svg
+					xmlns="http://www.w3.org/2000/svg"
+					width="28"
+					height="28"
+					viewBox="0 0 32 32"
+					fill="currentColor"
+					aria-hidden="true"
+				>
+					<rect x="2" y="2" width="12" height="16" rx="3" />
+					<rect x="18" y="2" width="12" height="8" rx="3" />
+					<rect x="18" y="14" width="12" height="16" rx="3" />
+					<rect x="2" y="22" width="12" height="8" rx="3" />
+				</svg>
+				grid-board
+			</a>
+			<a
+				href="https://github.com/grimlink/grid-board"
+				class="btn"
+				style="--btn-stroke: transparent;"
+				>GitHub</a
+			>
+		</header>
+		<main class="container">
+			<section class="hero" aria-labelledby="title">
+				<h1 id="title">A dashboard grid for everyone</h1>
+				<p class="intro">
+					<code>&lt;grid-board&gt;</code> is an accessible, framework
+					free custom element. Drag and resize cards with a pointer,
+					move them with the keyboard, or rearrange them with single
+					clicks. Layout is plain CSS grid.
+				</p>
+				<pre><code>npm install @grimlink/grid-board</code></pre>
+			</section>
+
+			<section aria-labelledby="demos">
+				<h2 id="demos">Demos</h2>
+				<p>
+					The same dashboard, styled two ways. The library only ships
+					layout CSS, so the look is yours.
+				</p>
+				<ul class="demo-list auto-grid gap" role="list">
+					<li class="card --hover" style="--hue: var(--hue-blue);">
+						<div class="preview" aria-hidden="true">
+							<span style="--w: 3; --h: 1;"></span>
+							<span style="--w: 3; --h: 1;"></span>
+							<span style="--w: 4; --h: 2;"></span>
+							<span style="--w: 2; --h: 2;"></span>
+						</div>
+						<h3>
+							<a href="./fylgja/" class="stretched-link"
+								>Fylgja CSS</a
+							>
+						</h3>
+						<p>
+							Built with Fylgja Base, tokens and Fylgja UI
+							components. Charts, a gauge, a timeline and toasts,
+							all native HTML.
+						</p>
+					</li>
+					<li class="card --hover" style="--hue: var(--hue-cyan);">
+						<div class="preview" aria-hidden="true">
+							<span style="--w: 2; --h: 2;"></span>
+							<span style="--w: 4; --h: 1;"></span>
+							<span style="--w: 2; --h: 1;"></span>
+							<span style="--w: 2; --h: 1;"></span>
+						</div>
+						<h3>
+							<a href="./tailwind/" class="stretched-link"
+								>Tailwind CSS</a
+							>
+						</h3>
+						<p>
+							The same dashboard with Tailwind v4 utilities only.
+							Shows how the grid CSS sits in a cascade layer.
+						</p>
+					</li>
+				</ul>
+			</section>
+
+			<section aria-labelledby="features">
+				<h2 id="features">What you get</h2>
+				<ul class="feature-list auto-grid gap" role="list">
+					<li>
+						<h3>Keyboard first</h3>
+						<p>
+							Arrow keys move a card, Shift and arrows resize it.
+							Every change is announced.
+						</p>
+					</li>
+					<li>
+						<h3>Single pointer</h3>
+						<p>
+							Click a card for move and resize buttons, so
+							dragging is never required.
+						</p>
+					</li>
+					<li>
+						<h3>Free placement</h3>
+						<p>
+							Cards stay where you drop them and push others out
+							of the way.
+						</p>
+					</li>
+					<li>
+						<h3>Bring your styles</h3>
+						<p>
+							Layout CSS only, wrapped in <code>:where()</code>,
+							tuned with custom properties.
+						</p>
+					</li>
+				</ul>
+			</section>
 		</main>
+		<footer class="container">
+			<p>
+				MIT licensed, made by
+				<a href="https://github.com/grimlink">grimlink</a>.
+			</p>
+		</footer>
 	</body>
 </html>

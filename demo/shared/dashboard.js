@@ -50,10 +50,19 @@ function focusFirst(root, selector) {
 /**
  * Wires up the demo dashboard: edit, save, cancel, add, remove, reset,
  * persistence and the language switch. Each demo only provides the card markup.
- * @param {{storageKey: string, renderCard: (card: Card, text: Text) => HTMLElement}} options
+ * @param {object} options
+ * @param {string} options.storageKey
+ * @param {(card: Card, text: Text) => HTMLElement} options.renderCard
+ * @param {(message: string) => HTMLElement} options.renderToast
+ * @param {string} options.menuItemClass Classes for the buttons in the add card menu.
  * @returns {void}
  */
-export function mountDashboard({ storageKey, renderCard }) {
+export function mountDashboard({
+    storageKey,
+    renderCard,
+    renderToast,
+    menuItemClass,
+}) {
     /** @type {GridBoard|null} */
     const grid = document.querySelector("grid-board");
 
@@ -62,8 +71,29 @@ export function mountDashboard({ storageKey, renderCard }) {
     }
 
     const board = grid;
-    /** @type {HTMLSelectElement|null} */
-    const typeSelect = document.querySelector("[data-card-type-select]");
+    /** @type {HTMLElement|null} */
+    const toasts = document.querySelector("[data-toast-region]");
+    /** @type {HTMLElement|null} */
+    const menu = document.querySelector("[data-add-menu]");
+
+    Object.keys(CARD_TYPES).forEach((type) => {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.className = menuItemClass;
+        button.setAttribute("data-action", "add");
+        button.setAttribute("data-card-type", type);
+        button.setAttribute("data-text", type);
+
+        if (menu) {
+            button.setAttribute("popovertarget", menu.id);
+            button.setAttribute("popovertargetaction", "hide");
+        }
+
+        item.append(button);
+        menu?.append(item);
+    });
     /** @type {HTMLSelectElement|null} */
     const langSelect = document.querySelector("[data-lang]");
     /** @type {NodeListOf<HTMLElement>} */
@@ -150,13 +180,6 @@ export function mountDashboard({ storageKey, renderCard }) {
                 el.textContent = value;
             }
         });
-        typeSelect?.querySelectorAll("option").forEach((option) => {
-            const value = text[option.value];
-
-            if (typeof value === "string") {
-                option.textContent = value;
-            }
-        });
         board.labels = { ...GRID_LABELS.en, ...GRID_LABELS[lang] };
     }
 
@@ -166,13 +189,11 @@ export function mountDashboard({ storageKey, renderCard }) {
      */
     function setEditing(editing) {
         board.editing = editing;
-        viewOnly.forEach((el) => (el.hidden = editing));
-        editOnly.forEach((el) => (el.hidden = !editing));
-        board
-            .querySelectorAll("[data-remove]")
-            .forEach(
-                (el) => el instanceof HTMLElement && (el.hidden = !editing),
-            );
+        for (const el of viewOnly) el.hidden = editing;
+        for (const el of editOnly) el.hidden = !editing;
+        for (const el of board.querySelectorAll("[data-remove]")) {
+            if (el instanceof HTMLElement) el.hidden = !editing;
+        }
     }
 
     function startEditing() {
@@ -181,10 +202,23 @@ export function mountDashboard({ storageKey, renderCard }) {
         focusFirst(board, "[data-grid-item]");
     }
 
+    /**
+     * Shows a short message. The region is a polite live region, so it is announced too.
+     * @param {string} message
+     * @returns {void}
+     */
+    function notify(message) {
+        const toast = renderToast(message);
+
+        toasts?.append(toast);
+        setTimeout(() => toast.remove(), 4000);
+    }
+
     function save() {
         writeStorage(storageKey, collect());
         snapshot = null;
         setEditing(false);
+        notify(TEXT[lang].saved);
     }
 
     function cancel() {
@@ -249,7 +283,7 @@ export function mountDashboard({ storageKey, renderCard }) {
                 render(DEFAULT_CARDS);
                 break;
             case "add": {
-                const type = typeSelect?.value ?? "notes";
+                const type = action?.getAttribute("data-card-type") ?? "notes";
                 const el = build({
                     id: `${type}-${Date.now().toString(36)}`,
                     type,

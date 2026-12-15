@@ -1,0 +1,117 @@
+@import "@fylgja/tokens/css";
+@import "@fylgja/base/index.css";
+@import "@fylgja/base/theme.css";
+@import "@fylgja/utilities/index.css";
+@import "@fylgja/card/index.css";
+
+body {
+    margin: 0;
+}
+
+.navbar {
+    justify-content: space-between;
+    padding-block: var(--size-4);
+}
+
+.brand {
+    font-size: var(--font-size-4);
+    font-weight: 700;
+    text-decoration: none;
+    color: inherit;
+}
+
+.brand svg {
+    color: var(--brand);
+}
+
+.hero {
+    max-inline-size: 48rem;
+    padding-block: var(--size-12) var(--size-4);
+}
+
+.hero h1 {
+    margin-block-start: 0;
+    font-size: clamp(var(--font-size-7), 6vw, var(--font-size-9));
+    line-height: var(--line-height-1);
+}
+
+.intro {
+    font-size: var(--font-size-4);
+}
+
+.hero pre {
+    display: inline-block;
+}
+
+section + section {
+    margin-block-start: var(--size-12);
+}
+
+.demo-list {
+    --max-col-size: 20rem;
+    padding: 0;
+}
+
+.demo-list .card {
+    position: relative;
+    margin: 0;
+}
+
+.demo-list h3 {
+    margin-block: var(--size-4) var(--size-2);
+}
+
+.demo-list a {
+    text-decoration: none;
+}
+
+.demo-list a:hover {
+    text-decoration: underline;
+}
+
+.demo-list p {
+    margin: 0;
+}
+
+.preview {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    grid-auto-rows: 2rem;
+    grid-auto-flow: dense;
+    gap: var(--size-2);
+    padding: var(--size-3);
+    border-radius: var(--radius-3);
+    background: light-dark(var(--color-1), var(--color-12));
+}
+
+.preview span {
+    grid-column: span var(--w);
+    grid-row: span var(--h);
+    border-radius: var(--radius-2);
+    background: light-dark(var(--color-5), var(--color-9));
+}
+
+.preview span:first-child {
+    background: light-dark(var(--color-7), var(--color-6));
+}
+
+.feature-list {
+    --max-col-size: 14rem;
+    padding: 0;
+}
+
+.feature-list h3 {
+    margin-block: 0 var(--size-2);
+    font-size: var(--font-size-3);
+}
+
+.feature-list p {
+    margin: 0;
+}
+
+footer {
+    margin-block-start: var(--size-12);
+    padding-block: var(--size-6);
+    border-block-start: 1px solid
+        color-mix(in oklab, var(--root-bg) 85%, var(--root-fg));
+}

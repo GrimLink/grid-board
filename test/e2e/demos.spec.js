@@ -1,5 +1,20 @@
-import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test.describe("landing page", () => {
+    test("no axe violations", async ({ page }) => {
+        await page.goto("/demo/");
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(
+            [],
+        );
+    });
+
+    test("cards link to both demos", async ({ page }) => {
+        await page.goto("/demo/");
+        await page.getByRole("link", { name: "Tailwind CSS" }).click();
+        await expect(page).toHaveURL(/\/demo\/tailwind\/$/);
+    });
+});
 
 for (const demo of ["fylgja", "tailwind"]) {
     test.describe(`${demo} demo`, () => {
@@ -8,7 +23,7 @@ for (const demo of ["fylgja", "tailwind"]) {
             await page.goto(`/demo/${demo}/`);
             await page.evaluate(() => localStorage.clear());
             await page.reload();
-            await expect(page.locator("[data-grid-item]")).toHaveCount(8);
+            await expect(page.locator("[data-grid-item]")).toHaveCount(11);
         });
 
         test("no axe violations in view and edit mode", async ({ page }) => {
@@ -122,7 +137,21 @@ for (const demo of ["fylgja", "tailwind"]) {
             await expect(sales).toHaveAttribute("data-y", "2");
             await expect(
                 page.locator('[data-grid-item="tasks"]'),
-            ).toHaveAttribute("data-y", "6");
+            ).toHaveAttribute("data-y", "9");
+        });
+
+        test("logo links back to the landing page", async ({ page }) => {
+            await page.getByRole("link", { name: "grid-board" }).click();
+            await expect(page).toHaveURL(/\/demo\/$/);
+        });
+
+        test("save shows a toast", async ({ page }) => {
+            await page.locator('[data-action="edit"]').click();
+            await page.locator('[data-action="save"]').click();
+
+            await expect(page.locator("[data-toast-region]")).toContainText(
+                "Layout saved.",
+            );
         });
 
         test("cancel restores the layout and removed cards", async ({
@@ -132,14 +161,20 @@ for (const demo of ["fylgja", "tailwind"]) {
             await page
                 .locator('[data-grid-item="notes"] [data-remove]')
                 .click();
-            await page.locator('[data-action="add"]').click();
-            await expect(page.locator("[data-grid-item]")).toHaveCount(8);
+            await page
+                .locator('button[popovertarget="add-menu"]:not([data-action])')
+                .click();
+            await page
+                .locator('[data-action="add"][data-card-type="traffic"]')
+                .click();
+            await expect(page.locator("#add-menu")).toBeHidden();
+            await expect(page.locator("[data-grid-item]")).toHaveCount(11);
             await page.locator('[data-action="cancel"]').click();
 
             await expect(page.locator('[data-grid-item="notes"]')).toHaveCount(
                 1,
             );
-            await expect(page.locator("[data-grid-item]")).toHaveCount(8);
+            await expect(page.locator("[data-grid-item]")).toHaveCount(11);
         });
 
         test("content is inert while editing", async ({ page }) => {
