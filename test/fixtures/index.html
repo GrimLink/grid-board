@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>grid-board fixture</title>
+		<link rel="stylesheet" href="/src/grid-board.css" />
+		<style>
+			body {
+				margin: 0;
+				padding: 10px;
+				font-family: system-ui, sans-serif;
+			}
+			grid-board {
+				--grid-cell-height: 100px;
+				--grid-gap: 10px;
+				max-inline-size: 820px;
+			}
+			[data-grid-item] {
+				box-sizing: border-box;
+				border: 1px solid;
+				padding: 8px;
+				background: canvas;
+			}
+			h2 {
+				margin: 0;
+				font-size: 1rem;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>Fixture</h1>
+			<grid-board columns="4" stack-below="400px" gravity>
+				<section
+					data-grid-item="d"
+					data-x="0"
+					data-y="2"
+					data-w="4"
+					data-h="1"
+				>
+					<h2>Delta</h2>
+				</section>
+				<section
+					data-grid-item="a"
+					data-x="0"
+					data-y="0"
+					data-w="2"
+					data-h="2"
+				>
+					<h2>Alpha</h2>
+					<p>
+						<a href="#alpha" id="alpha-link">Alpha link</a>
+						<button type="button" id="alpha-button">
+							Alpha button
+						</button>
+						<button type="button" id="alpha-keep" data-grid-keep>
+							Keep
+						</button>
+					</p>
+				</section>
+				<section
+					data-grid-item="b"
+					data-x="2"
+					data-y="0"
+					data-w="2"
+					data-h="1"
+				>
+					<h2>Bravo</h2>
+				</section>
+				<section
+					data-grid-item="c"
+					data-x="2"
+					data-y="1"
+					data-w="1"
+					data-h="1"
+					aria-label="Charlie card"
+				>
+					<h2>Charlie</h2>
+				</section>
+			</grid-board>
+		</main>
+		<script type="module">
+			import "/index.js";
+
+			window.leaked = [];
+			window.events = [];
+			window.addEventListener("keydown", (event) => {
+				if (event.key === "Enter" || event.key === "Escape") {
+					window.leaked.push(event.key);
+				}
+			});
+			[
+				"added",
+				"removed",
+				"change",
+				"movestart",
+				"moveend",
+				"resizestart",
+				"resizeend",
+				"pickup",
+				"drop",
+			].forEach((type) =>
+				document.addEventListener(`grid:${type}`, (event) =>
+					window.events.push({
+						type,
+						ids: (event.detail.items ?? [event.detail.item]).map(
+							(item) => item.id ?? item.dataset.gridItem,
+						),
+						cancelled: event.detail.cancelled,
+					}),
+				),
+			);
+		</script>
+	</body>
+</html>
