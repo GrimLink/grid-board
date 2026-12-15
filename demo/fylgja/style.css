@@ -1,0 +1,158 @@
+@import "@fylgja/tokens/css";
+@import "@fylgja/base/index.css";
+@import "@fylgja/base/theme.css";
+@import "@fylgja/card/index.css";
+@import "../../src/grid-board.css";
+
+body {
+    margin: 0;
+}
+
+.topbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--size-3);
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--size-4) var(--size-6);
+}
+
+.topbar h1 {
+    margin: 0;
+}
+
+.toolbar,
+.toolbar-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--size-2);
+    align-items: center;
+}
+
+.toolbar-group[hidden] {
+    display: none;
+}
+
+main {
+    padding: 0 var(--size-6) var(--size-8);
+}
+
+.hint {
+    margin-block-start: 0;
+    color: color-mix(in oklab, currentColor 70%, transparent);
+}
+
+.sr-only {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+grid-board {
+    --grid-cell-height: 5.5rem;
+    --grid-gap: var(--size-4);
+    --grid-placeholder-bg: color-mix(in oklab, var(--brand) 12%, transparent);
+    --grid-placeholder-stroke: var(--brand);
+    --grid-placeholder-radius: 1rem;
+    --grid-corner-radius: 1rem;
+    --grid-cell-stroke: var(--brand);
+    --grid-active-shadow: var(--shadow-4);
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+}
+
+.card-header {
+    display: flex;
+    gap: var(--size-2);
+    align-items: center;
+    padding: var(--size-3) var(--size-3) 0 var(--size-5);
+}
+
+.card-header h2 {
+    flex: 1;
+    margin: 0;
+    font-size: var(--font-size-md, 1.125rem);
+}
+
+.card-content {
+    --card-py: var(--size-3);
+    flex: 1;
+    min-block-size: 0;
+    overflow: auto;
+}
+
+.remove {
+    --btn-color: var(--form-error-color);
+    --btn-stroke: transparent;
+}
+
+.card:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+}
+
+grid-board > [data-grid-controls] {
+    gap: var(--size-1);
+    padding: var(--size-1);
+    background: var(--root-bg);
+    border: 1px solid color-mix(in oklab, var(--root-bg) 80%, var(--root-fg));
+    border-radius: 0.75rem;
+    box-shadow: var(--shadow-3);
+}
+
+grid-board > [data-grid-controls] button {
+    --btn-px: var(--size-1);
+    --btn-py: var(--size-1);
+    --btn-stroke: transparent;
+}
+
+[data-grid-handle="resize"] {
+    color: var(--brand);
+}
+
+.kpi-value {
+    margin-block: 0 var(--size-1);
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.chart {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    grid-template-rows: 1fr auto;
+    gap: var(--size-1) var(--size-2);
+    block-size: 100%;
+    font-size: 0.75rem;
+    text-align: center;
+}
+
+.chart-bar {
+    align-self: end;
+    block-size: calc(var(--value) * 1%);
+    background: var(--brand);
+    border-radius: 0.25rem 0.25rem 0 0;
+}
+
+.tasks {
+    display: grid;
+    gap: var(--size-2);
+    padding: 0;
+    list-style: none;
+}
+
+.tasks li {
+    display: flex;
+    gap: var(--size-2);
+    align-items: center;
+}
+
+.tasks li span {
+    flex: 1;
+}

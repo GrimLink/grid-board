@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>grid-board with Tailwind CSS</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body
+		class="bg-slate-100 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100"
+	>
+		<header
+			class="flex flex-wrap items-center justify-between gap-3 px-6 py-4"
+		>
+			<h1 class="text-2xl font-bold" data-text="title">Dashboard</h1>
+			<div
+				class="flex flex-wrap items-center gap-2"
+				role="toolbar"
+				aria-label="Dashboard"
+			>
+				<button
+					type="button"
+					class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700"
+					data-action="edit"
+					data-view-only
+					data-text="edit"
+				>
+					Edit layout
+				</button>
+				<span
+					class="flex flex-wrap items-center gap-2 [&[hidden]]:hidden"
+					data-edit-only
+					hidden
+				>
+					<label for="card-type" class="sr-only" data-text="cardType"
+						>Card type</label
+					>
+					<select
+						id="card-type"
+						class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700"
+						data-card-type-select
+					>
+						<option value="revenue">Revenue</option>
+						<option value="sales">Sales this week</option>
+						<option value="recent">Recent orders</option>
+						<option value="tasks">Tasks</option>
+						<option value="notes">Notes</option>
+					</select>
+					<button
+						type="button"
+						class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700"
+						data-action="add"
+						data-text="add"
+					>
+						Add card
+					</button>
+					<button
+						type="button"
+						class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700"
+						data-action="compact"
+						data-text="compact"
+					>
+						Close gaps
+					</button>
+					<button
+						type="button"
+						class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700"
+						data-action="reset"
+						data-text="reset"
+					>
+						Reset
+					</button>
+					<button
+						type="button"
+						class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700"
+						data-action="cancel"
+						data-text="cancel"
+					>
+						Cancel
+					</button>
+					<button
+						type="button"
+						class="rounded-md bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+						data-action="save"
+						data-text="save"
+					>
+						Save
+					</button>
+				</span>
+				<label for="lang" class="sr-only" data-text="language"
+					>Language</label
+				>
+				<select
+					id="lang"
+					class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700"
+					data-lang
+				>
+					<option value="en">English</option>
+					<option value="nl" lang="nl">Nederlands</option>
+				</select>
+			</div>
+		</header>
+		<main class="px-6 pb-8">
+			<p
+				class="mb-4 text-sm text-slate-600 dark:text-slate-400"
+				data-edit-only
+				hidden
+				data-text="hint"
+			></p>
+			<grid-board
+				columns="12"
+				stack-below="48rem"
+				class="[--grid-active-shadow:var(--shadow-xl)] [--grid-corner-radius:var(--radius-xl)] [&_[data-grid-handle=resize]]:text-sky-600 [&>[data-grid-controls]]:gap-1 [&>[data-grid-controls]]:rounded-lg [&>[data-grid-controls]]:bg-white [&>[data-grid-controls]]:p-1 [&>[data-grid-controls]]:shadow-lg [&>[data-grid-controls]]:ring-1 [&>[data-grid-controls]]:ring-slate-200 dark:[&>[data-grid-controls]]:bg-slate-800 dark:[&>[data-grid-controls]]:ring-slate-700 [&>[data-grid-controls]>button]:grid [&>[data-grid-controls]>button]:size-8 [&>[data-grid-controls]>button]:place-items-center [&>[data-grid-controls]>button]:rounded-md [&>[data-grid-controls]>button:hover]:bg-slate-100 dark:[&>[data-grid-controls]>button:hover]:bg-slate-700 [--grid-cell-height:--spacing(22)] [--grid-cell-stroke:var(--color-sky-500)] [--grid-gap:--spacing(4)] [--grid-placeholder-bg:color-mix(in_oklab,var(--color-sky-500)_15%,transparent)] [--grid-placeholder-radius:var(--radius-xl)] [--grid-placeholder-stroke:var(--color-sky-500)]"
+			></grid-board>
+		</main>
+		<script type="module" src="./main.js"></script>
+	</body>
+</html>

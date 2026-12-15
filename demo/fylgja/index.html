@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>grid-board with Fylgja CSS</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<header class="topbar">
+			<h1 data-text="title">Dashboard</h1>
+			<div class="toolbar" role="toolbar" aria-label="Dashboard">
+				<button
+					type="button"
+					data-action="edit"
+					data-view-only
+					data-text="edit"
+				>
+					Edit layout
+				</button>
+				<span class="toolbar-group" data-edit-only hidden>
+					<label for="card-type" class="sr-only" data-text="cardType"
+						>Card type</label
+					>
+					<select id="card-type" data-card-type-select>
+						<option value="revenue">Revenue</option>
+						<option value="sales">Sales this week</option>
+						<option value="recent">Recent orders</option>
+						<option value="tasks">Tasks</option>
+						<option value="notes">Notes</option>
+					</select>
+					<button type="button" data-action="add" data-text="add">
+						Add card
+					</button>
+					<button
+						type="button"
+						data-action="compact"
+						data-text="compact"
+					>
+						Close gaps
+					</button>
+					<button type="button" data-action="reset" data-text="reset">
+						Reset
+					</button>
+					<button
+						type="button"
+						data-action="cancel"
+						data-text="cancel"
+					>
+						Cancel
+					</button>
+					<button
+						type="button"
+						class="btn-primary"
+						data-action="save"
+						data-text="save"
+					>
+						Save
+					</button>
+				</span>
+				<label for="lang" class="sr-only" data-text="language"
+					>Language</label
+				>
+				<select id="lang" data-lang>
+					<option value="en">English</option>
+					<option value="nl" lang="nl">Nederlands</option>
+				</select>
+			</div>
+		</header>
+		<main>
+			<p class="hint" data-edit-only hidden data-text="hint"></p>
+			<grid-board columns="12" stack-below="48rem"></grid-board>
+		</main>
+		<script type="module" src="./main.js"></script>
+	</body>
+</html>
