@@ -3,13 +3,13 @@ import { test } from "node:test";
 import { collides, GridEngine } from "../../src/engine.js";
 
 /**
- * Builds an engine with gravity and the given nodes already placed.
+ * Builds an engine with the given nodes already placed.
  * @param {Array<Partial<import("../../src/engine.js").GridNode>>} nodes
  * @param {number} [columns]
  * @returns {GridEngine}
  */
 function grid(nodes, columns = 4) {
-    const engine = new GridEngine({ columns, gravity: true });
+    const engine = new GridEngine({ columns });
 
     nodes.forEach((node) =>
         engine.add(
@@ -35,7 +35,7 @@ function rect(engine, id) {
 }
 
 /**
- * Asserts the layout has no overlaps, stays inside the grid and, with gravity, is fully compacted.
+ * Asserts the layout has no overlaps and stays inside the grid.
  * @param {GridEngine} engine
  * @returns {void}
  */
@@ -54,13 +54,6 @@ function assertValid(engine) {
             node.y >= 0 && node.y + node.h <= engine.maxRow,
             `${node.id} outside rows`,
         );
-
-        if (engine.gravity && !node.locked && node.y > 0) {
-            assert.ok(
-                engine.collision({ ...node, y: node.y - 1 }, node),
-                `${node.id} could float up`,
-            );
-        }
     });
 }
 
@@ -78,12 +71,6 @@ function random(seed) {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
 }
-
-test("nodes float up into empty space", () => {
-    const engine = grid([{ id: "a", x: 0, y: 5, w: 2, h: 2 }]);
-
-    assert.equal(rect(engine, "a"), "0,0,2,2");
-});
 
 test("constrain clamps size and keeps the node inside the grid", () => {
     const engine = new GridEngine({ columns: 4, maxRow: 16 });
@@ -115,7 +102,7 @@ test("moving onto another node pushes it below", () => {
     assert.equal(rect(engine, "a"), "0,2,2,2");
 });
 
-test("removing a node lets the rest float up", () => {
+test("removing a node collapses the rows it leaves empty", () => {
     const engine = grid([
         { id: "a", x: 0, y: 0, w: 4, h: 3 },
         { id: "b", x: 0, y: 3, w: 2, h: 2 },
@@ -161,44 +148,12 @@ test("findSpace handles mixed sizes and returns null when full", () => {
     assert.equal(engine.get("d"), undefined);
 });
 
-test("moveBy up passes the node above", () => {
-    const engine = grid([
-        { id: "a", x: 0, y: 0, w: 2, h: 4 },
-        { id: "b", x: 0, y: 4, w: 2, h: 2 },
-    ]);
-
-    engine.moveBy("b", 0, -1);
-
-    assert.equal(rect(engine, "b"), "0,0,2,2");
-    assert.equal(rect(engine, "a"), "0,2,2,4");
-});
-
 test("moveBy right stops at the last column", () => {
     const engine = grid([{ id: "a", x: 2, y: 0, w: 2, h: 2 }]);
 
     engine.moveBy("a", 1, 0);
 
     assert.equal(rect(engine, "a"), "2,0,2,2");
-});
-
-test("moveBy down passes the node below", () => {
-    const engine = grid([
-        { id: "a", x: 0, y: 0, w: 2, h: 4 },
-        { id: "b", x: 0, y: 4, w: 2, h: 3 },
-    ]);
-
-    engine.moveBy("a", 0, 1);
-
-    assert.equal(rect(engine, "b"), "0,0,2,3");
-    assert.equal(rect(engine, "a"), "0,3,2,4");
-});
-
-test("moveBy down without a node below stays put", () => {
-    const engine = grid([{ id: "a", x: 0, y: 0, w: 2, h: 4 }]);
-
-    engine.moveBy("a", 0, 1);
-
-    assert.equal(rect(engine, "a"), "0,0,2,4");
 });
 
 test("restore reverts every node to the snapshot", () => {
@@ -247,14 +202,15 @@ test("resizing into a neighbour pushes it below", () => {
     assertValid(engine);
 });
 
-test("shrinking lets nodes below float up", () => {
+test("shrinking leaves nodes below in place until compacted", () => {
     const engine = grid([
         { id: "a", x: 0, y: 0, w: 4, h: 3 },
         { id: "b", x: 0, y: 3, w: 4, h: 1 },
     ]);
 
     engine.resizeBy("a", 0, -2);
-
+    assert.equal(rect(engine, "b"), "0,3,4,1");
+    engine.compact();
     assert.equal(rect(engine, "b"), "0,1,4,1");
 });
 
@@ -368,12 +324,12 @@ test("load keeps node identity and places nodes without a position", () => {
     assertValid(engine);
 });
 
-test("random sequences of changes never produce an invalid layout, with and without gravity", () => {
+test("random sequences of changes never produce an invalid layout", () => {
     for (let seed = 1; seed <= 50; seed++) {
         const next = random(seed);
         const int = (/** @type {number} */ max) => Math.floor(next() * max);
         const columns = 2 + int(11);
-        const engine = new GridEngine({ columns, gravity: seed % 2 === 0 });
+        const engine = new GridEngine({ columns });
         let id = 0;
 
         for (let step = 0; step < 200; step++) {
@@ -429,46 +385,6 @@ test("random sequences of changes never produce an invalid layout, with and with
     }
 });
 
-test("moveTo onto a taller node in the next column pushes it down", () => {
-    const engine = grid(
-        [
-            { id: "revenue", x: 0, y: 0, w: 3, h: 2 },
-            { id: "orders", x: 3, y: 0, w: 3, h: 2 },
-            { id: "sales", x: 0, y: 2, w: 6, h: 4 },
-        ],
-        12,
-    );
-
-    engine.moveTo("revenue", { x: 3, y: 3 });
-
-    assert.equal(rect(engine, "revenue"), "3,2,3,2");
-    assert.equal(rect(engine, "sales"), "0,4,6,4");
-});
-
-test("with gravity moving down in its own column passes a neighbour covered by half", () => {
-    const engine = grid([
-        { id: "a", x: 0, y: 0, w: 2, h: 1 },
-        { id: "b", x: 0, y: 1, w: 2, h: 4 },
-    ]);
-
-    assert.deepEqual(engine.moveTo("a", { x: 0, y: 1 }), []);
-    engine.moveTo("a", { x: 0, y: 2 });
-    assert.equal(rect(engine, "b"), "0,0,2,4");
-    assert.equal(rect(engine, "a"), "0,4,2,1");
-});
-
-test("with gravity moving up passes a neighbour covered by half", () => {
-    const engine = grid([
-        { id: "a", x: 0, y: 0, w: 2, h: 4 },
-        { id: "b", x: 0, y: 4, w: 2, h: 2 },
-    ]);
-
-    assert.deepEqual(engine.moveTo("b", { x: 0, y: 3 }), []);
-    engine.moveTo("b", { x: 0, y: 2 });
-    assert.equal(rect(engine, "b"), "0,0,2,2");
-    assert.equal(rect(engine, "a"), "0,2,2,4");
-});
-
 test("moveTo into another column pushes the node under the pointer, not the one above", () => {
     const engine = grid([
         { id: "a", x: 0, y: 0, w: 1, h: 1 },
@@ -510,45 +426,33 @@ test("moveTo sideways stays beside a wide neighbour covered less than half", () 
     assert.deepEqual(engine.moveTo("a", { x: 1, y: 0 }), []);
 });
 
-/**
- * Builds an engine without gravity, the default, with the given nodes placed.
- * @param {Array<Partial<import("../../src/engine.js").GridNode>>} nodes
- * @param {number} [columns]
- * @returns {GridEngine}
- */
-function free(nodes, columns = 12) {
-    const engine = new GridEngine({ columns });
-
-    nodes.forEach((node) =>
-        engine.add(
-            /** @type {import("../../src/engine.js").GridNode} */ ({ ...node }),
-        ),
-    );
-
-    return engine;
-}
-
 const DASHBOARD = [
     { id: "revenue", x: 0, y: 0, w: 3, h: 2 },
     { id: "orders", x: 3, y: 0, w: 3, h: 2 },
     { id: "sales", x: 0, y: 2, w: 6, h: 4 },
 ];
 
-test("without gravity nodes stay where they are put, leaving gaps beside others", () => {
-    const engine = free([
-        { id: "a", x: 0, y: 0, w: 2, h: 4 },
-        { id: "b", x: 2, y: 2, w: 2, h: 2 },
-    ]);
+test("nodes stay where they are put, leaving gaps beside others", () => {
+    const engine = grid(
+        [
+            { id: "a", x: 0, y: 0, w: 2, h: 4 },
+            { id: "b", x: 2, y: 2, w: 2, h: 2 },
+        ],
+        12,
+    );
 
     assert.equal(rect(engine, "b"), "2,2,2,2");
 });
 
-test("without gravity moving a node down off its own row leaves that row empty", () => {
-    const engine = free([
-        { id: "a", x: 0, y: 0, w: 4, h: 1 },
-        { id: "b", x: 0, y: 1, w: 2, h: 1 },
-        { id: "c", x: 2, y: 1, w: 2, h: 1 },
-    ]);
+test("moving a node down off its own row leaves that row empty", () => {
+    const engine = grid(
+        [
+            { id: "a", x: 0, y: 0, w: 4, h: 1 },
+            { id: "b", x: 0, y: 1, w: 2, h: 1 },
+            { id: "c", x: 2, y: 1, w: 2, h: 1 },
+        ],
+        12,
+    );
 
     engine.moveBy("a", 0, 1);
     assert.equal(rect(engine, "a"), "0,1,4,1");
@@ -560,15 +464,15 @@ test("without gravity moving a node down off its own row leaves that row empty",
     assert.equal(rect(engine, "b"), "0,3,2,1");
 });
 
-test("without gravity removing a node leaves its spot empty", () => {
-    const engine = free(DASHBOARD);
+test("removing a node leaves its spot empty", () => {
+    const engine = grid(DASHBOARD, 12);
 
     assert.deepEqual(engine.remove("revenue"), []);
     assert.equal(rect(engine, "sales"), "0,2,6,4");
 });
 
-test("without gravity removing the last node on some rows collapses them", () => {
-    const engine = free(DASHBOARD);
+test("removing the last node on some rows collapses them", () => {
+    const engine = grid(DASHBOARD, 12);
 
     engine.remove("revenue");
     engine.remove("orders");
@@ -576,11 +480,11 @@ test("without gravity removing the last node on some rows collapses them", () =>
     assert.equal(rect(engine, "sales"), "0,0,6,4");
 });
 
-test("without gravity dragging onto a taller node pushes it down, the node stays", () => {
-    const engine = free([
-        ...DASHBOARD,
-        { id: "recent", x: 6, y: 0, w: 6, h: 6 },
-    ]);
+test("dragging onto a taller node pushes it down, the node stays", () => {
+    const engine = grid(
+        [...DASHBOARD, { id: "recent", x: 6, y: 0, w: 6, h: 6 }],
+        12,
+    );
 
     engine.moveTo("revenue", { x: 0, y: 3 });
 
@@ -589,8 +493,8 @@ test("without gravity dragging onto a taller node pushes it down, the node stays
     assert.equal(rect(engine, "orders"), "3,0,3,2");
 });
 
-test("without gravity moving back up lets pushed nodes return", () => {
-    const engine = free(DASHBOARD);
+test("moving back up lets pushed nodes return", () => {
+    const engine = grid(DASHBOARD, 12);
 
     engine.moveTo("revenue", { x: 0, y: 3 });
     assert.equal(rect(engine, "sales"), "0,5,6,4");
@@ -600,12 +504,15 @@ test("without gravity moving back up lets pushed nodes return", () => {
     assert.equal(rect(engine, "sales"), "0,2,6,4");
 });
 
-test("without gravity pushed nodes return once the pushing node moves away", () => {
-    const engine = free([
-        ...DASHBOARD,
-        { id: "recent", x: 6, y: 2, w: 6, h: 4 },
-        { id: "tasks", x: 0, y: 6, w: 4, h: 4 },
-    ]);
+test("pushed nodes return once the pushing node moves away", () => {
+    const engine = grid(
+        [
+            ...DASHBOARD,
+            { id: "recent", x: 6, y: 2, w: 6, h: 4 },
+            { id: "tasks", x: 0, y: 6, w: 4, h: 4 },
+        ],
+        12,
+    );
 
     engine.moveTo("revenue", { x: 0, y: 4 });
     assert.equal(rect(engine, "sales"), "0,6,6,4");
@@ -616,22 +523,25 @@ test("without gravity pushed nodes return once the pushing node moves away", () 
     assert.equal(rect(engine, "tasks"), "0,6,4,4");
 });
 
-test("without gravity pushed nodes never rise above the row they were put on", () => {
-    const engine = free([
-        { id: "a", x: 0, y: 0, w: 2, h: 2 },
-        { id: "side", x: 2, y: 0, w: 2, h: 6 },
-        { id: "b", x: 0, y: 4, w: 2, h: 2 },
-    ]);
+test("pushed nodes never rise above the row they were put on", () => {
+    const engine = grid(
+        [
+            { id: "a", x: 0, y: 0, w: 2, h: 2 },
+            { id: "side", x: 2, y: 0, w: 2, h: 6 },
+            { id: "b", x: 0, y: 4, w: 2, h: 2 },
+        ],
+        12,
+    );
 
     engine.remove("a");
     assert.equal(rect(engine, "b"), "0,4,2,2");
 });
 
-test("without gravity a pushed node pushes the ones below it", () => {
-    const engine = free([
-        ...DASHBOARD,
-        { id: "tasks", x: 0, y: 6, w: 4, h: 4 },
-    ]);
+test("A pushed node pushes the ones below it", () => {
+    const engine = grid(
+        [...DASHBOARD, { id: "tasks", x: 0, y: 6, w: 4, h: 4 }],
+        12,
+    );
 
     engine.moveTo("revenue", { x: 0, y: 2 });
 
@@ -639,12 +549,15 @@ test("without gravity a pushed node pushes the ones below it", () => {
     assert.equal(rect(engine, "tasks"), "0,8,4,4");
 });
 
-test("without gravity moving up onto a node needs half cover to push it below", () => {
-    const engine = free([
-        { id: "a", x: 0, y: 0, w: 2, h: 4 },
-        { id: "b", x: 0, y: 4, w: 2, h: 2 },
-        { id: "side", x: 2, y: 0, w: 2, h: 6 },
-    ]);
+test("moving up onto a node needs half cover to push it below", () => {
+    const engine = grid(
+        [
+            { id: "a", x: 0, y: 0, w: 2, h: 4 },
+            { id: "b", x: 0, y: 4, w: 2, h: 2 },
+            { id: "side", x: 2, y: 0, w: 2, h: 6 },
+        ],
+        12,
+    );
 
     engine.moveTo("b", { x: 0, y: 3 });
     assert.equal(rect(engine, "b"), "0,4,2,2");
@@ -655,12 +568,15 @@ test("without gravity moving up onto a node needs half cover to push it below", 
     assert.equal(rect(engine, "a"), "0,4,2,4");
 });
 
-test("without gravity steps push like a drag", () => {
-    const engine = free([
-        { id: "a", x: 0, y: 0, w: 2, h: 2 },
-        { id: "side", x: 2, y: 0, w: 2, h: 6 },
-        { id: "b", x: 0, y: 3, w: 2, h: 2 },
-    ]);
+test("steps push like a drag", () => {
+    const engine = grid(
+        [
+            { id: "a", x: 0, y: 0, w: 2, h: 2 },
+            { id: "side", x: 2, y: 0, w: 2, h: 6 },
+            { id: "b", x: 0, y: 3, w: 2, h: 2 },
+        ],
+        12,
+    );
 
     engine.moveBy("a", 0, 1);
     assert.equal(rect(engine, "a"), "0,1,2,2");
@@ -675,47 +591,59 @@ test("without gravity steps push like a drag", () => {
     assert.equal(rect(engine, "b"), "0,3,2,2");
 });
 
-test("without gravity a step up pushes a taller neighbour that holds it back", () => {
-    const engine = free([
-        { id: "tall", x: 0, y: 0, w: 2, h: 4 },
-        { id: "a", x: 0, y: 4, w: 2, h: 1 },
-        { id: "side", x: 2, y: 0, w: 2, h: 8 },
-    ]);
+test("A step up pushes a taller neighbour that holds it back", () => {
+    const engine = grid(
+        [
+            { id: "tall", x: 0, y: 0, w: 2, h: 4 },
+            { id: "a", x: 0, y: 4, w: 2, h: 1 },
+            { id: "side", x: 2, y: 0, w: 2, h: 8 },
+        ],
+        12,
+    );
 
     engine.moveBy("a", 0, -1);
     assert.equal(rect(engine, "a"), "0,3,2,1");
     assert.equal(rect(engine, "tall"), "0,4,2,4");
 });
 
-test("without gravity a step sideways pushes a wider neighbour that holds it back", () => {
-    const engine = free([
-        { id: "a", x: 0, y: 0, w: 2, h: 1 },
-        { id: "wide", x: 2, y: 0, w: 4, h: 1 },
-        { id: "side", x: 6, y: 0, w: 2, h: 3 },
-    ]);
+test("A step sideways pushes a wider neighbour that holds it back", () => {
+    const engine = grid(
+        [
+            { id: "a", x: 0, y: 0, w: 2, h: 1 },
+            { id: "wide", x: 2, y: 0, w: 4, h: 1 },
+            { id: "side", x: 6, y: 0, w: 2, h: 3 },
+        ],
+        12,
+    );
 
     engine.moveBy("a", 1, 0);
     assert.equal(rect(engine, "a"), "1,0,2,1");
     assert.equal(rect(engine, "wide"), "2,1,4,1");
 });
 
-test("without gravity rows above a locked node do not collapse", () => {
-    const engine = free([
-        { id: "a", x: 0, y: 0, w: 2, h: 1 },
-        { id: "b", x: 0, y: 1, w: 2, h: 1 },
-        { id: "lock", x: 0, y: 2, w: 2, h: 1, locked: true },
-    ]);
+test("rows above a locked node do not collapse", () => {
+    const engine = grid(
+        [
+            { id: "a", x: 0, y: 0, w: 2, h: 1 },
+            { id: "b", x: 0, y: 1, w: 2, h: 1 },
+            { id: "lock", x: 0, y: 2, w: 2, h: 1, locked: true },
+        ],
+        12,
+    );
 
     engine.remove("b");
     assert.equal(rect(engine, "lock"), "0,2,2,1");
 });
 
 test("compact closes every gap on request", () => {
-    const engine = free([
-        { id: "a", x: 0, y: 0, w: 2, h: 2 },
-        { id: "b", x: 2, y: 0, w: 2, h: 1 },
-        { id: "c", x: 2, y: 2, w: 2, h: 1 },
-    ]);
+    const engine = grid(
+        [
+            { id: "a", x: 0, y: 0, w: 2, h: 2 },
+            { id: "b", x: 2, y: 0, w: 2, h: 1 },
+            { id: "c", x: 2, y: 2, w: 2, h: 1 },
+        ],
+        12,
+    );
 
     assert.equal(rect(engine, "c"), "2,2,2,1");
     assert.deepEqual(
@@ -725,7 +653,7 @@ test("compact closes every gap on request", () => {
     assert.equal(rect(engine, "c"), "2,1,2,1");
 });
 
-test("collides is exported for adapters", () => {
+test("collides detects overlapping rectangles", () => {
     assert.equal(
         collides({ x: 0, y: 0, w: 1, h: 1 }, { x: 1, y: 0, w: 1, h: 1 }),
         false,

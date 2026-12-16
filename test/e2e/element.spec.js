@@ -405,9 +405,9 @@ test.describe("edit mode", () => {
     }) => {
         await item(page, "c").focus();
         await page.keyboard.press("Home");
-        expect(await rect(page, "c")).toBe("0,0,1,1");
+        expect(await rect(page, "c")).toBe("0,1,1,1");
         await page.keyboard.press("End");
-        expect(await rect(page, "c")).toBe("3,0,1,1");
+        expect(await rect(page, "c")).toBe("3,1,1,1");
         await page.keyboard.press("PageDown");
         expect(await rect(page, "c")).toBe("3,3,1,1");
         await page.keyboard.press("PageUp");
@@ -775,26 +775,6 @@ test.describe("drag feel", () => {
             .evaluate((el) => el.setAttribute("editing", ""));
     });
 
-    test("with gravity, dragging down over half of the item below passes it", async ({
-        page,
-    }) => {
-        const box = await item(page, "a").boundingBox();
-        const x = (box?.x ?? 0) + 40;
-        const y = (box?.y ?? 0) + 40;
-
-        await page.mouse.move(x, y);
-        await page.mouse.down();
-        await page.mouse.move(x, y + 30, { steps: 5 });
-        expect(await rect(page, "a")).toBe("0,0,2,2");
-
-        await page.mouse.move(x, y + 60, { steps: 5 });
-        expect(await rect(page, "a")).toBe("0,3,2,2");
-        expect(await rect(page, "d")).toBe("0,2,4,1");
-
-        await page.mouse.up();
-        expect(await rect(page, "a")).toBe("0,3,2,2");
-    });
-
     test("dragging sideways over half of a neighbour swaps them", async ({
         page,
     }) => {
@@ -841,12 +821,11 @@ test.describe("drag feel", () => {
     });
 });
 
-test.describe("free placement, the default", () => {
+test.describe("free placement", () => {
     test.beforeEach(async ({ page }) => {
-        await page.locator("grid-board").evaluate((el) => {
-            el.removeAttribute("gravity");
-            el.setAttribute("editing", "");
-        });
+        await page
+            .locator("grid-board")
+            .evaluate((el) => el.setAttribute("editing", ""));
     });
 
     test("a dragged item stays where it is dropped and pushes the item below", async ({
@@ -903,11 +882,13 @@ test.describe("free placement, the default", () => {
         expect(await rect(page, "d")).toBe("0,2,4,1");
     });
 
-    test("turning gravity on closes the gaps", async ({ page }) => {
+    test("compact closes the gaps", async ({ page }) => {
         await dragItem(page, "a", 0, 110);
-        await page
-            .locator("grid-board")
-            .evaluate((el) => el.setAttribute("gravity", ""));
+        await page.evaluate(() =>
+            /** @type {import("../../src/element.js").GridBoard} */ (
+                document.querySelector("grid-board")
+            ).compact(),
+        );
 
         expect(await rect(page, "a")).toBe("0,0,2,2");
     });

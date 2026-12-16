@@ -87,7 +87,7 @@ Touch drags only start from a `data-grid-drag` surface, so the rest of the page 
 
 Items stay where you put them, and gaps are allowed (GridStack `float: true`). Moving an item onto others pushes them down, and they return to the row they were put on once it moves away again. Removing an item collapses any row it leaves completely empty. Moving up or sideways onto a neighbour only makes it give way once it is half covered, so small pointer movements never shuffle the layout. Arrow keys and the toolbar arrows step one cell and push the same way, and when a neighbour would hold an item back it is pushed down too, so an item never gets stuck.
 
-Call `compact()` to close all gaps on request. Add the `gravity` attribute to make every item float up into free space after each change instead (GridStack `float: false`).
+Call `compact()` to close all gaps on request.
 
 Single pointer, without dragging (WCAG 2.5.7):
 
@@ -125,10 +125,6 @@ With `stack-below="40rem"`, items stack in one column in reading order when the 
 ## Demos
 
 `npm run dev`, then open `/demo/`. The same dashboard is styled once with Fylgja CSS and once with Tailwind CSS.
-
-## GridStack compat adapter
-
-To do.
 
 ## Browser support
 

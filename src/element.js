@@ -230,7 +230,6 @@ export class GridBoard extends HTMLElement {
         "labels",
         "stack-below",
         "inert-content",
-        "gravity",
     ];
 
     /** @type {GridEngine} */
@@ -327,14 +326,6 @@ export class GridBoard extends HTMLElement {
             case "labels":
                 this.#labels = parseLabels(value);
                 this.#refreshLabels();
-                break;
-            case "gravity":
-                this.#engine.gravity = flag(this, "gravity");
-
-                if (this.#engine.gravity) {
-                    this.#finish(false, { refocus: false });
-                    this.#commit(this.#engine.compact());
-                }
                 break;
             case "stack-below":
                 this.#addStackRule();
@@ -491,8 +482,8 @@ export class GridBoard extends HTMLElement {
     }
 
     /**
-     * Moves every item up into free space, closing all gaps. Without the `gravity`
-     * attribute gaps are allowed, so this is how a layout gets tidied on request.
+     * Moves every item up into free space, closing all gaps. Gaps are allowed
+     * otherwise, so this is how a layout gets tidied on request.
      * @returns {void}
      */
     compact() {

@@ -20,7 +20,7 @@
  * @property {boolean} [locked] Never pushed or floated by other nodes.
  * @property {boolean} [noMove]
  * @property {boolean} [noResize]
- * @property {number} [home] Row the node was last put on. Without gravity a node pushed below it returns there once there is room again.
+ * @property {number} [home] Row the node was last put on. A node pushed below it returns there once there is room again.
  * @property {HTMLElement} [el]
  */
 
@@ -67,22 +67,19 @@ function readingOrder(a, b) {
 
 /**
  * Layout engine for a fixed column grid. Nodes stay where they are put and
- * overlapped nodes are pushed down, so gaps are allowed (GridStack `float: true`),
- * except rows that end up completely empty, which are removed.
- * With `gravity`, every node floats up to fill gaps (GridStack `float: false`).
+ * overlapped nodes are pushed down, so gaps are allowed. Rows a removed node
+ * leaves completely empty collapse, and `compact()` closes all gaps on request.
  * Holds no DOM references.
  */
 export class GridEngine {
     /**
-     * @param {{columns?: number, maxRow?: number, gravity?: boolean}} [options]
+     * @param {{columns?: number, maxRow?: number}} [options]
      */
-    constructor({ columns = 12, maxRow = Infinity, gravity = false } = {}) {
+    constructor({ columns = 12, maxRow = Infinity } = {}) {
         /** @type {number} */
         this.columns = columns;
         /** @type {number} */
         this.maxRow = maxRow;
-        /** @type {boolean} */
-        this.gravity = gravity;
         /** @type {GridNode[]} */
         this.nodes = [];
     }
@@ -185,8 +182,8 @@ export class GridEngine {
     }
 
     /**
-     * Removes a node. With gravity the rest floats up. Without it the spot stays
-     * empty, except rows the node leaves completely empty, which collapse.
+     * Removes a node. Its spot stays empty, except rows it leaves completely
+     * empty, which collapse.
      * @param {string} id
      * @returns {GridNode[]} nodes that moved
      */
@@ -198,7 +195,7 @@ export class GridEngine {
         this.nodes = this.nodes.filter((node) => node !== removed);
         this.#settle();
 
-        if (removed && !this.gravity) {
+        if (removed) {
             this.#collapseRows(removed.y, removed.y + removed.h);
         }
 
@@ -252,8 +249,6 @@ export class GridEngine {
      * the node lands where it is pointed and overlapped nodes are pushed down. Moving
      * up or sideways, a neighbour only gives way once it is half covered, so small
      * pointer movements never shuffle the layout.
-     * With gravity a push alone would float back, so in the node's own column it
-     * passes every neighbour it covers by half instead.
      * @param {string} id
      * @param {{x: number, y: number}} target
      * @returns {GridNode[]} nodes whose position changed
@@ -288,37 +283,14 @@ export class GridEngine {
         const dy = node.y - from.y;
         const dx = node.x - from.x;
 
-        if (!this.gravity) {
-            if (colliders.length && dy < 0) {
-                this.#passUp(node, from, colliders);
-            } else if (colliders.length === 1 && dy === 0 && dx !== 0) {
-                this.#passSideways(node, from, colliders[0]);
-            }
-
-            node.home = node.y;
-            this.resolve(node);
-        } else if (colliders.length && dy > 0) {
-            const placed = { x: node.x, y: node.y };
-
-            this.resolve(node);
-
-            // Pushing only works when something holds the node in place. In its own
-            // column it floats straight back, so there it passes its neighbours instead.
-            if (node.x === from.x && node.y === from.y) {
-                this.restore(before);
-                Object.assign(node, placed);
-                this.#passDown(node, from, colliders);
-                this.resolve(node);
-            }
-        } else {
-            if (colliders.length && dy < 0) {
-                this.#passUp(node, from, colliders);
-            } else if (colliders.length === 1 && dx !== 0) {
-                this.#passSideways(node, from, colliders[0]);
-            }
-
-            this.resolve(node);
+        if (colliders.length && dy < 0) {
+            this.#passUp(node, from, colliders);
+        } else if (colliders.length === 1 && dy === 0 && dx !== 0) {
+            this.#passSideways(node, from, colliders[0]);
         }
+
+        node.home = node.y;
+        this.resolve(node);
 
         if (this.getRows() > this.maxRow) {
             this.restore(before);
@@ -327,29 +299,6 @@ export class GridEngine {
         }
 
         return this.changedSince(before);
-    }
-
-    /**
-     * Moving down within its own column: the node goes below every neighbour that
-     * started under it and is at least half covered. Those neighbours float up into
-     * the space it left, as far as other nodes allow, so nothing else is pushed aside.
-     * @param {GridNode} node
-     * @param {{x: number, y: number}} from
-     * @param {GridNode[]} colliders
-     * @returns {void}
-     */
-    #passDown(node, from, colliders) {
-        const passed = colliders.filter(
-            (other) =>
-                other.y > from.y && (node.y + node.h - other.y) * 2 >= other.h,
-        );
-
-        if (passed.length) {
-            node.y = Math.max(
-                node.y,
-                ...passed.map((other) => other.y + other.h),
-            );
-        }
     }
 
     /**
@@ -404,9 +353,10 @@ export class GridEngine {
     }
 
     /**
-     * Moves a node by a number of cells, used for the keyboard and toolbar buttons.
-     * Without gravity it pushes like a drag. With gravity a plain step would float
-     * back, so a vertical step jumps the node past its neighbour above or below.
+     * Moves a node by a number of cells, for the keyboard and the toolbar buttons.
+     * It behaves like a drag by one cell, pushing whatever is in the way down. When
+     * the drag rules hold the node back (a neighbour above or beside it covered less
+     * than half), the step pushes that neighbour down as well, so a node never gets stuck.
      * @param {string} id
      * @param {number} dx
      * @param {number} dy
@@ -419,57 +369,15 @@ export class GridEngine {
             return [];
         }
 
-        if (!this.gravity) {
-            return this.#stepBy(node, dx, dy);
-        }
-
-        let y = node.y + dy;
-
-        if (dy < 0) {
-            y = this.nodes
-                .filter(
-                    (other) =>
-                        other !== node &&
-                        collides(other, { x: node.x, y, w: node.w, h: node.h }),
-                )
-                .reduce((top, other) => Math.min(top, other.y), y);
-        } else if (dy > 0) {
-            const below = this.nodes
-                .filter(
-                    (other) =>
-                        other !== node &&
-                        other.y >= node.y + node.h &&
-                        other.x < node.x + node.w &&
-                        node.x < other.x + other.w,
-                )
-                .sort(readingOrder)[0];
-
-            y = below ? below.y + below.h : node.y;
-        }
-
-        return this.update(id, { x: node.x + dx, y });
-    }
-
-    /**
-     * Step without gravity, for the keyboard and the toolbar buttons. It behaves like
-     * a drag by one cell, pushing whatever is in the way down. When the drag rules hold
-     * the node back (a neighbour above or beside it covered less than half), the step
-     * pushes that neighbour down as well, so a node never gets stuck.
-     * @param {GridNode} node
-     * @param {number} dx
-     * @param {number} dy
-     * @returns {GridNode[]}
-     */
-    #stepBy(node, dx, dy) {
         const from = { x: node.x, y: node.y };
         const target = { x: node.x + dx, y: Math.max(0, node.y + dy) };
-        const changed = this.moveTo(node.id, target);
+        const changed = this.moveTo(id, target);
 
         if (node.x !== from.x || node.y !== from.y) {
             return changed;
         }
 
-        return this.update(node.id, target);
+        return this.update(id, target);
     }
 
     /**
@@ -522,7 +430,8 @@ export class GridEngine {
     }
 
     /**
-     * Pushes nodes that overlap the anchor down, breadth first, then floats everything up.
+     * Pushes nodes that overlap the anchor down, breadth first, then lets pushed
+     * nodes return towards their own row.
      * @param {GridNode} anchor
      * @returns {void}
      */
@@ -568,8 +477,7 @@ export class GridEngine {
     }
 
     /**
-     * Floats every node up into free space, closing all gaps. Works with or
-     * without gravity, so a free layout can be tidied on request.
+     * Floats every node up into free space, closing all gaps.
      * @returns {GridNode[]} nodes that moved
      */
     compact() {
@@ -582,17 +490,14 @@ export class GridEngine {
     }
 
     /**
-     * Clears any remaining overlap after a change. With gravity nodes float up,
-     * without it pushed nodes return towards the row they were put on.
+     * Clears any remaining overlap after a change, then lets pushed nodes
+     * return towards the row they were put on.
      * @param {GridNode} [anchor]
      * @returns {void}
      */
     #settle(anchor) {
-        this.#place(anchor, this.gravity);
-
-        if (!this.gravity) {
-            this.#returnHome();
-        }
+        this.#place(anchor, false);
+        this.#returnHome();
     }
 
     /**
