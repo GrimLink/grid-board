@@ -69,7 +69,6 @@ grid-board {
     --grid-placeholder-bg: color-mix(in oklab, var(--brand) 12%, transparent);
     --grid-placeholder-stroke: var(--brand);
     --grid-placeholder-radius: 1rem;
-    --grid-corner-radius: 1rem;
     --grid-cell-stroke: var(--brand);
     --grid-active-shadow: var(--shadow-4);
 }
