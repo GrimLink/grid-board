@@ -1,3 +1,0 @@
-@import "tailwindcss";
-/* Tailwind utilities live in a layer, so the grid CSS goes in one too, or its unlayered rules would win */
-@import "../../src/grid-board.css" layer(components);

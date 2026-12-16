@@ -56,8 +56,7 @@
     "format": "biome check --write .",
     "test": "node --test test/unit/",
     "test:e2e": "playwright test",
-    "prepublishOnly": "npm run build",
-    "demo:build": "vite build"
+    "prepublishOnly": "npm run build"
   },
   "engines": {
     "node": ">=22"
@@ -65,16 +64,8 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "2.6.11",
-    "@fylgja/badge": "^2.1.0",
-    "@fylgja/base": "^2.2.0",
-    "@fylgja/card": "^2.0.3",
-    "@fylgja/toast": "^1.0.1",
-    "@fylgja/tokens": "^2.3.0",
-    "@fylgja/utilities": "^2.2.0",
     "@playwright/test": "^1.66.0",
-    "@tailwindcss/vite": "^4.3.5",
     "esbuild": "^0.28.2",
-    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.3"
   }

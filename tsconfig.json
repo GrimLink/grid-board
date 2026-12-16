@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["index.js", "src", "demo"]
+  "include": ["index.js", "src"]
 }

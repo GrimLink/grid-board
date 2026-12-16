@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="#5b5bd6">
-  <title>grid-board</title>
-  <rect x="2" y="2" width="12" height="16" rx="3" />
-  <rect x="18" y="2" width="12" height="8" rx="3" />
-  <rect x="18" y="14" width="12" height="16" rx="3" />
-  <rect x="2" y="22" width="12" height="8" rx="3" />
-</svg>
