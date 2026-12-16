@@ -1,6 +1,6 @@
 {
   "name": "@grimlink/grid-board",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Accessible, framework free dashboard grid as a custom element. Drag, resize, keyboard and single pointer support, laid out with CSS grid.",
   "keywords": [
     "grid",
@@ -13,7 +13,7 @@
     "a11y",
     "gridstack"
   ],
-  "homepage": "https://github.com/grimlink/grid-board#readme",
+  "homepage": "https://grimlink.com/grid-board/",
   "bugs": "https://github.com/grimlink/grid-board/issues",
   "repository": {
     "type": "git",
