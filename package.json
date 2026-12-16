@@ -54,7 +54,7 @@
     "dev": "vite",
     "lint": "biome check . && tsc -p tsconfig.json",
     "format": "biome check --write .",
-    "test": "node --test test/unit/",
+    "test": "node --test \"test/unit/*.test.js\"",
     "test:e2e": "playwright test",
     "prepublishOnly": "npm run build"
   },
