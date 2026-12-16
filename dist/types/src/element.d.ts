@@ -156,8 +156,8 @@ export declare class GridBoard extends HTMLElement {
      */
     updateItem(el: HTMLElement, rect: Partial<GridRect>): void;
     /**
-     * Moves every item up into free space, closing all gaps. Without the `gravity`
-     * attribute gaps are allowed, so this is how a layout gets tidied on request.
+     * Moves every item up into free space, closing all gaps. Gaps are allowed
+     * otherwise, so this is how a layout gets tidied on request.
      * @returns {void}
      */
     compact(): void;

@@ -25,6 +25,7 @@
 
 :where(grid-board) > :where([data-grid-item]) {
     position: relative;
+    isolation: isolate;
 }
 
 :where(grid-board) > :where([data-grid-active]) {
@@ -152,7 +153,11 @@
     left: 0;
 }
 
-/* Corners show a bracket, like GridStack, drawn with the current text color */
+/*
+ * Corners show a grip icon, drawn for the south east corner and mirrored for the others.
+ * Only the south east grip shows at rest, the others appear when the item is hovered or focused.
+ * The icon is a mask filled with the current text color.
+ */
 :where(grid-board)
     :where([data-grid-edge$="e"], [data-grid-edge$="w"]):where(
         [data-grid-edge^="n"],
@@ -160,44 +165,61 @@
     ) {
     inline-size: var(--_corner);
     block-size: var(--_corner);
-    --_radius: var(--grid-corner-radius, var(--grid-placeholder-radius, 0));
+    background: currentColor;
+    mask:
+        var(
+            --grid-resize-icon,
+            url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M14 5 5 14M14 10l-4 4'/%3E%3C/svg%3E")
+        )
+        right var(--grid-resize-icon-inset, 4px) bottom
+        var(--grid-resize-icon-inset, 4px) / var(--grid-resize-icon-size, 14px)
+        no-repeat;
+}
 
-    border: 0 solid;
+:where(grid-board)
+    :where(
+        [data-grid-edge="ne"],
+        [data-grid-edge="sw"],
+        [data-grid-edge="nw"]
+    ) {
+    opacity: 0;
+    transition: opacity 150ms;
+}
+
+:where(grid-board)
+    > :where(
+        [data-grid-item]:hover,
+        [data-grid-item]:focus-visible,
+        [data-grid-active]
+    )
+    > :where([data-grid-handle="resize"]) {
+    opacity: 1;
 }
 
 :where(grid-board) :where([data-grid-edge="ne"]) {
     top: 0;
     right: 0;
-    border-top-width: 2px;
-    border-right-width: 2px;
-    border-top-right-radius: var(--_radius);
+    scale: 1 -1;
     cursor: nesw-resize;
 }
 
 :where(grid-board) :where([data-grid-edge="se"]) {
     right: 0;
     bottom: 0;
-    border-right-width: 2px;
-    border-bottom-width: 2px;
-    border-bottom-right-radius: var(--_radius);
     cursor: nwse-resize;
 }
 
 :where(grid-board) :where([data-grid-edge="sw"]) {
     bottom: 0;
     left: 0;
-    border-bottom-width: 2px;
-    border-left-width: 2px;
-    border-bottom-left-radius: var(--_radius);
+    scale: -1 1;
     cursor: nesw-resize;
 }
 
 :where(grid-board) :where([data-grid-edge="nw"]) {
     top: 0;
     left: 0;
-    border-top-width: 2px;
-    border-left-width: 2px;
-    border-top-left-radius: var(--_radius);
+    scale: -1;
     cursor: nwse-resize;
 }
 
@@ -254,5 +276,10 @@
 
     :where(grid-board) :where([data-grid-controls]) {
         border: 1px solid CanvasText;
+    }
+
+    :where(grid-board) :where([data-grid-handle="resize"]) {
+        forced-color-adjust: none;
+        color: CanvasText;
     }
 }

@@ -28,7 +28,7 @@ export type GridNode = {
     noMove?: boolean;
     noResize?: boolean;
     /**
-     * Row the node was last put on. Without gravity a node pushed below it returns there once there is room again.
+     * Row the node was last put on. A node pushed below it returns there once there is room again.
      */
     home?: number;
     el?: HTMLElement;
@@ -57,7 +57,7 @@ export type GridSnapshot = Map<string, GridRect & {
  * @property {boolean} [locked] Never pushed or floated by other nodes.
  * @property {boolean} [noMove]
  * @property {boolean} [noResize]
- * @property {number} [home] Row the node was last put on. Without gravity a node pushed below it returns there once there is room again.
+ * @property {number} [home] Row the node was last put on. A node pushed below it returns there once there is room again.
  * @property {HTMLElement} [el]
  */
 /**
@@ -75,9 +75,8 @@ export type GridSnapshot = Map<string, GridRect & {
 export declare function collides(a: GridRect, b: GridRect): boolean;
 /**
  * Layout engine for a fixed column grid. Nodes stay where they are put and
- * overlapped nodes are pushed down, so gaps are allowed (GridStack `float: true`),
- * except rows that end up completely empty, which are removed.
- * With `gravity`, every node floats up to fill gaps (GridStack `float: false`).
+ * overlapped nodes are pushed down, so gaps are allowed. Rows a removed node
+ * leaves completely empty collapse, and `compact()` closes all gaps on request.
  * Holds no DOM references.
  */
 export declare class GridEngine {
@@ -86,17 +85,14 @@ export declare class GridEngine {
     columns: number;
     /** @type {number} */
     maxRow: number;
-    /** @type {boolean} */
-    gravity: boolean;
     /** @type {GridNode[]} */
     nodes: GridNode[];
     /**
-     * @param {{columns?: number, maxRow?: number, gravity?: boolean}} [options]
+     * @param {{columns?: number, maxRow?: number}} [options]
      */
-    constructor({ columns, maxRow, gravity }?: {
+    constructor({ columns, maxRow }?: {
         columns?: number;
         maxRow?: number;
-        gravity?: boolean;
     });
     /**
      * Applies the node size limits and keeps it inside the grid.
@@ -132,8 +128,8 @@ export declare class GridEngine {
         autoPosition?: boolean;
     }): GridNode[];
     /**
-     * Removes a node. With gravity the rest floats up. Without it the spot stays
-     * empty, except rows the node leaves completely empty, which collapse.
+     * Removes a node. Its spot stays empty, except rows it leaves completely
+     * empty, which collapse.
      * @param {string} id
      * @returns {GridNode[]} nodes that moved
      */
@@ -151,8 +147,6 @@ export declare class GridEngine {
      * the node lands where it is pointed and overlapped nodes are pushed down. Moving
      * up or sideways, a neighbour only gives way once it is half covered, so small
      * pointer movements never shuffle the layout.
-     * With gravity a push alone would float back, so in the node's own column it
-     * passes every neighbour it covers by half instead.
      * @param {string} id
      * @param {{x: number, y: number}} target
      * @returns {GridNode[]} nodes whose position changed
@@ -162,9 +156,10 @@ export declare class GridEngine {
         y: number;
     }): GridNode[];
     /**
-     * Moves a node by a number of cells, used for the keyboard and toolbar buttons.
-     * Without gravity it pushes like a drag. With gravity a plain step would float
-     * back, so a vertical step jumps the node past its neighbour above or below.
+     * Moves a node by a number of cells, for the keyboard and the toolbar buttons.
+     * It behaves like a drag by one cell, pushing whatever is in the way down. When
+     * the drag rules hold the node back (a neighbour above or beside it covered less
+     * than half), the step pushes that neighbour down as well, so a node never gets stuck.
      * @param {string} id
      * @param {number} dx
      * @param {number} dy
@@ -187,7 +182,8 @@ export declare class GridEngine {
      */
     swap(id: string, otherId: string): GridNode[];
     /**
-     * Pushes nodes that overlap the anchor down, breadth first, then floats everything up.
+     * Pushes nodes that overlap the anchor down, breadth first, then lets pushed
+     * nodes return towards their own row.
      * @param {GridNode} anchor
      * @returns {void}
      */
@@ -199,8 +195,7 @@ export declare class GridEngine {
      */
     clearLocked(node: GridNode): void;
     /**
-     * Floats every node up into free space, closing all gaps. Works with or
-     * without gravity, so a free layout can be tidied on request.
+     * Floats every node up into free space, closing all gaps.
      * @returns {GridNode[]} nodes that moved
      */
     compact(): GridNode[];
