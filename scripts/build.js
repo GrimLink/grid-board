@@ -20,7 +20,7 @@ function umd(name) {
 }
 
 /**
- * Builds one entry point as ESM and UMD.
+ * Builds one entry point as ESM and UMD, each also minified.
  * @param {string} entry
  * @param {string} out Output path without extension.
  * @param {string} globalName
@@ -29,19 +29,35 @@ function umd(name) {
 async function bundle(entry, out, globalName) {
     const shared = { entryPoints: [entry], bundle: true, target: "es2022" };
 
-    await Promise.all([
-        build({ ...shared, format: "esm", outfile: `${out}.js` }),
-        build({
-            ...shared,
+    const formats = [
+        { format: "esm", outfile: `${out}.js` },
+        {
             format: "iife",
             globalName,
             outfile: `${out}.umd.js`,
             ...umd(globalName),
-        }),
-    ]);
+        },
+    ];
+
+    await Promise.all(
+        formats.flatMap((format) => [
+            build({ ...shared, ...format }),
+            build({
+                ...shared,
+                ...format,
+                minify: true,
+                outfile: format.outfile.replace(/\.js$/, ".min.js"),
+            }),
+        ]),
+    );
 }
 
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist", { recursive: true });
 await bundle("index.js", "dist/grid-board", "GridBoard");
 await copyFile("src/grid-board.css", "dist/grid-board.css");
+await build({
+    entryPoints: ["src/grid-board.css"],
+    minify: true,
+    outfile: "dist/grid-board.min.css",
+});

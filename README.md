@@ -21,7 +21,19 @@ import "@grimlink/grid-board";
 import "@grimlink/grid-board/grid-board.css";
 ```
 
-A UMD build (`dist/grid-board.umd.js`) covers plain script tags and AMD loaders. It exposes a `GridBoard` global.
+A UMD build covers plain script tags and AMD loaders. It exposes a `GridBoard` global.
+
+```html
+<link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/@grimlink/grid-board/dist/grid-board.min.css"
+>
+<script
+    src="https://cdn.jsdelivr.net/npm/@grimlink/grid-board/dist/grid-board.umd.min.js"
+></script>
+```
+
+Every file in `dist` has a minified `.min` version next to it.
 
 ## Quick start
 

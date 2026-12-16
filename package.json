@@ -25,14 +25,19 @@
   "main": "./dist/grid-board.umd.js",
   "module": "./dist/grid-board.js",
   "types": "./dist/types/index.d.ts",
-  "unpkg": "./dist/grid-board.umd.js",
-  "jsdelivr": "./dist/grid-board.umd.js",
+  "unpkg": "./dist/grid-board.umd.min.js",
+  "jsdelivr": "./dist/grid-board.umd.min.js",
   "exports": {
     ".": {
       "types": "./dist/types/index.d.ts",
       "default": "./dist/grid-board.js"
     },
+    "./min": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/grid-board.min.js"
+    },
     "./grid-board.css": "./dist/grid-board.css",
+    "./grid-board.min.css": "./dist/grid-board.min.css",
     "./package.json": "./package.json"
   },
   "files": [
