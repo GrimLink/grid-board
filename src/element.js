@@ -4,8 +4,10 @@ import { keyAction } from "./keyboard.js";
 import {
     DRAG_THRESHOLD,
     dragTarget,
+    edgeSpeed,
     measure,
     RESIZE_EDGES,
+    scrollParent,
     toGrid,
 } from "./pointer.js";
 
@@ -250,6 +252,14 @@ export class GridBoard extends HTMLElement {
     #drag = null;
     /** @type {string} */
     #dragKey = "";
+    /** @type {{clientX: number, clientY: number}|null} Last pointer position of a drag, replayed while scrolling. */
+    #dragPoint = null;
+    /** @type {Element|null} */
+    #scroller = null;
+    /** @type {number} Rows a drag may scroll down to: the layout at the start plus the item. */
+    #scrollRows = 0;
+    /** @type {number} */
+    #scrollFrame = 0;
     /** @type {WeakSet<Element>} */
     #placed = new WeakSet();
     /** @type {WeakMap<Element, Animation>} */
@@ -1395,15 +1405,33 @@ export class GridBoard extends HTMLElement {
             this.#beginDrag(pending, pending.el, "move");
         }
 
+        if (!this.#drag || event.pointerId !== this.#drag.pointerId) {
+            return;
+        }
+
+        this.#dragPoint = { clientX: event.clientX, clientY: event.clientY };
+        this.#dragTo(this.#dragPoint);
+
+        if (!this.#scrollFrame) {
+            this.#scrollFrame = requestAnimationFrame(this.#autoScroll);
+        }
+    }
+
+    /**
+     * Snaps the dragged item to the cell under a pointer position.
+     * @param {{clientX: number, clientY: number}} point
+     * @returns {void}
+     */
+    #dragTo(point) {
         const drag = this.#drag;
         const active = this.#active;
 
-        if (!drag || !active || event.pointerId !== drag.pointerId) {
+        if (!drag || !active) {
             return;
         }
 
         const metrics = measure(this, this.#engine.columns);
-        const { target, dx, dy } = dragTarget(drag, event, metrics);
+        const { target, dx, dy } = dragTarget(drag, point, metrics);
         const key = JSON.stringify(target);
 
         if (key !== this.#dragKey) {
@@ -1429,6 +1457,51 @@ export class GridBoard extends HTMLElement {
             active.el.style.translate = `${metrics.rtl ? -x : x}px ${y}px`;
         }
     }
+
+    /**
+     * Scrolls while a drag holds the pointer near the top or bottom of the visible
+     * area, one step per frame, and moves the item along with the content.
+     * Scrolling down stops one item height below the layout the drag started with,
+     * as the grid grows with the item and would otherwise scroll forever.
+     * @type {FrameRequestCallback}
+     */
+    #autoScroll = () => {
+        this.#scrollFrame = 0;
+
+        const point = this.#dragPoint;
+        const scroller = this.#scroller;
+
+        if (!this.#drag || !point || !scroller) {
+            return;
+        }
+
+        const page = scroller === document.scrollingElement;
+        const area = page ? null : scroller.getBoundingClientRect();
+        const top = Math.max(area?.top ?? 0, 0);
+        const bottom = Math.min(area?.bottom ?? innerHeight, innerHeight);
+        const speed = edgeSpeed(point.clientY, top, bottom);
+        const metrics = measure(this, this.#engine.columns);
+
+        if (
+            !speed ||
+            (speed < 0 && top <= this.getBoundingClientRect().top) ||
+            (speed > 0 &&
+                bottom >= metrics.top + this.#scrollRows * metrics.rowStep)
+        ) {
+            return;
+        }
+
+        const before = scroller.scrollTop;
+
+        scroller.scrollBy({ top: speed, behavior: "instant" });
+
+        if (scroller.scrollTop === before) {
+            return;
+        }
+
+        this.#dragTo(point);
+        this.#scrollFrame = requestAnimationFrame(this.#autoScroll);
+    };
 
     /**
      * @param {PointerEvent} event
@@ -1492,6 +1565,8 @@ export class GridBoard extends HTMLElement {
             },
         };
         this.#dragKey = "";
+        this.#scroller = scrollParent(this);
+        this.#scrollRows = this.#engine.getRows() + node.h;
 
         try {
             this.setPointerCapture(point.pointerId);
@@ -1517,7 +1592,11 @@ export class GridBoard extends HTMLElement {
         ["pointermove", "pointerup", "pointercancel"].forEach((type) =>
             this.removeEventListener(type, this),
         );
+        cancelAnimationFrame(this.#scrollFrame);
+        this.#scrollFrame = 0;
         this.#drag = null;
+        this.#dragPoint = null;
+        this.#scroller = null;
         this.#pending = null;
     }
 

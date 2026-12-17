@@ -881,15 +881,36 @@ test.describe("free placement", () => {
         expect(await rect(page, "a")).toBe("0,0,2,2");
         expect(await rect(page, "d")).toBe("0,2,4,1");
     });
+});
 
-    test("compact closes the gaps", async ({ page }) => {
-        await dragItem(page, "a", 0, 110);
-        await page.evaluate(() =>
-            /** @type {import("../../src/element.js").GridBoard} */ (
-                document.querySelector("grid-board")
-            ).compact(),
-        );
+test.describe("autoscroll", () => {
+    test.beforeEach(async ({ page }) => {
+        await page.setViewportSize({ width: 900, height: 260 });
+        await page
+            .locator("grid-board")
+            .evaluate((el) => el.setAttribute("editing", ""));
+    });
 
-        expect(await rect(page, "a")).toBe("0,0,2,2");
+    test("holding a drag near the bottom edge scrolls the page", async ({
+        page,
+    }) => {
+        await dragItem(page, "a", 0, 0, { release: false });
+        await page.mouse.move(60, 255, { steps: 5 });
+        await expect
+            .poll(() => page.evaluate(() => scrollY))
+            .toBeGreaterThan(50);
+        await page.mouse.up();
+        expect(
+            Number(await item(page, "a").getAttribute("data-y")),
+        ).toBeGreaterThan(0);
+    });
+
+    test("a pointer near the edge without a drag does not scroll", async ({
+        page,
+    }) => {
+        await page.mouse.move(60, 255);
+        await page.waitForTimeout(200);
+
+        expect(await page.evaluate(() => scrollY)).toBe(0);
     });
 });

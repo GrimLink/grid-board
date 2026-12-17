@@ -41,6 +41,12 @@ export const RESIZE_EDGES = ["n", "e", "s", "w", "ne", "se", "sw", "nw"];
 /** Distance in pixels a pointer must travel before a press on a handle becomes a drag. */
 export const DRAG_THRESHOLD = 4;
 
+/** Depth in pixels of the band along a scroll edge where a drag scrolls. */
+export const SCROLL_ZONE = 48;
+
+/** Fastest scroll while dragging, in pixels per frame, reached at the very edge. */
+export const SCROLL_SPEED = 16;
+
 /**
  * Measures the grid tracks of an element.
  * @param {HTMLElement} grid
@@ -101,6 +107,54 @@ export function cellAt(point, metrics) {
         x: Math.floor(x / metrics.colStep),
         y: Math.floor(y / metrics.rowStep),
     };
+}
+
+/**
+ * Returns how far to scroll per frame for a pointer near the top or bottom edge
+ * of the visible area. Speed grows the deeper the pointer is in the edge band.
+ * @param {number} y Pointer position, in viewport pixels.
+ * @param {number} top Top of the visible area.
+ * @param {number} bottom Bottom of the visible area.
+ * @returns {number} Negative scrolls up, positive down, 0 outside the bands.
+ */
+export function edgeSpeed(y, top, bottom) {
+    const zone = Math.min(SCROLL_ZONE, (bottom - top) / 4);
+
+    if (zone <= 0) {
+        return 0;
+    }
+
+    if (y < top + zone) {
+        return -Math.ceil(SCROLL_SPEED * Math.min(1, (top + zone - y) / zone));
+    }
+
+    if (y > bottom - zone) {
+        return Math.ceil(
+            SCROLL_SPEED * Math.min(1, (y - bottom + zone) / zone),
+        );
+    }
+
+    return 0;
+}
+
+/**
+ * Finds the nearest ancestor that scrolls vertically, or the document scroller.
+ * @param {Element} el
+ * @returns {Element}
+ */
+export function scrollParent(el) {
+    for (let node = el.parentElement; node; node = node.parentElement) {
+        const { overflowY } = getComputedStyle(node);
+
+        if (
+            /auto|scroll|overlay/.test(overflowY) &&
+            node.scrollHeight > node.clientHeight
+        ) {
+            return node;
+        }
+    }
+
+    return document.scrollingElement ?? document.documentElement;
 }
 
 /**

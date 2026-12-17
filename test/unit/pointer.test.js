@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resizeRect } from "../../src/pointer.js";
+import { edgeSpeed, resizeRect, SCROLL_SPEED } from "../../src/pointer.js";
 
 const rect = { x: 2, y: 2, w: 2, h: 2 };
 const limits = {
@@ -79,4 +79,18 @@ test("in right to left layouts the east edge is the start", () => {
         w: 3,
         h: 2,
     });
+});
+
+test("edgeSpeed scrolls only inside the edge bands, faster towards the edge", () => {
+    assert.equal(edgeSpeed(400, 0, 800), 0);
+    assert.ok(edgeSpeed(40, 0, 800) < 0);
+    assert.ok(edgeSpeed(760, 0, 800) > 0);
+    assert.ok(edgeSpeed(795, 0, 800) > edgeSpeed(760, 0, 800));
+    assert.equal(edgeSpeed(900, 0, 800), SCROLL_SPEED);
+    assert.equal(edgeSpeed(-50, 0, 800), -SCROLL_SPEED);
+});
+
+test("edgeSpeed narrows the bands in a small scroll area", () => {
+    assert.equal(edgeSpeed(50, 0, 100), 0);
+    assert.ok(edgeSpeed(90, 0, 100) > 0);
 });

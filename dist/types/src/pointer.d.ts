@@ -83,6 +83,10 @@ export type ResizeLimits = {
 export declare const RESIZE_EDGES: ResizeEdge[];
 /** Distance in pixels a pointer must travel before a press on a handle becomes a drag. */
 export declare const DRAG_THRESHOLD = 4;
+/** Depth in pixels of the band along a scroll edge where a drag scrolls. */
+export declare const SCROLL_ZONE = 48;
+/** Fastest scroll while dragging, in pixels per frame, reached at the very edge. */
+export declare const SCROLL_SPEED = 16;
 /**
  * Measures the grid tracks of an element.
  * @param {HTMLElement} grid
@@ -116,6 +120,21 @@ export declare function cellAt(point: {
     x: number;
     y: number;
 };
+/**
+ * Returns how far to scroll per frame for a pointer near the top or bottom edge
+ * of the visible area. Speed grows the deeper the pointer is in the edge band.
+ * @param {number} y Pointer position, in viewport pixels.
+ * @param {number} top Top of the visible area.
+ * @param {number} bottom Bottom of the visible area.
+ * @returns {number} Negative scrolls up, positive down, 0 outside the bands.
+ */
+export declare function edgeSpeed(y: number, top: number, bottom: number): number;
+/**
+ * Finds the nearest ancestor that scrolls vertically, or the document scroller.
+ * @param {Element} el
+ * @returns {Element}
+ */
+export declare function scrollParent(el: Element): Element;
 /**
  * Resizes a rectangle from one edge or corner, keeping the opposite edge in place.
  * Column deltas are in reading direction, so in right to left layouts the east edge is the start.
