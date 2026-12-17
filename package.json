@@ -22,11 +22,11 @@
   "license": "MIT",
   "author": "grimlink",
   "type": "module",
-  "main": "./dist/grid-board.umd.js",
+  "main": "./dist/grid-board.js",
   "module": "./dist/grid-board.js",
   "types": "./dist/types/index.d.ts",
-  "unpkg": "./dist/grid-board.umd.min.js",
-  "jsdelivr": "./dist/grid-board.umd.min.js",
+  "unpkg": "./dist/grid-board.iife.min.js",
+  "jsdelivr": "./dist/grid-board.iife.min.js",
   "exports": {
     ".": {
       "types": "./dist/types/index.d.ts",
@@ -45,8 +45,7 @@
   ],
   "sideEffects": [
     "./index.js",
-    "./dist/grid-board.js",
-    "./dist/grid-board.umd.js",
+    "./dist/*.js",
     "*.css"
   ],
   "scripts": {

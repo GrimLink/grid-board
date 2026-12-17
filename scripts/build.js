@@ -2,25 +2,9 @@ import { copyFile, mkdir, rm } from "node:fs/promises";
 import { build } from "esbuild";
 
 /**
- * Wraps an IIFE bundle so it also loads through AMD and CommonJS.
- * @param {string} name Global name used for script tags.
- * @returns {{banner: {js: string}, footer: {js: string}}}
- */
-function umd(name) {
-    return {
-        banner: {
-            js: `(function (root, factory) {
-    if (typeof define === "function" && define.amd) define([], factory);
-    else if (typeof module === "object" && module.exports) module.exports = factory();
-    else root.${name} = factory();
-})(typeof self !== "undefined" ? self : this, function () {`,
-        },
-        footer: { js: `return ${name};\n});` },
-    };
-}
-
-/**
- * Builds one entry point as ESM and UMD, each also minified.
+ * Builds one entry point as ESM and as an IIFE for script tags, each also minified.
+ * The IIFE only sets a global and never calls `define`, so an AMD loader such as
+ * RequireJS on the same page does not see an anonymous module.
  * @param {string} entry
  * @param {string} out Output path without extension.
  * @param {string} globalName
@@ -31,12 +15,7 @@ async function bundle(entry, out, globalName) {
 
     const formats = [
         { format: "esm", outfile: `${out}.js` },
-        {
-            format: "iife",
-            globalName,
-            outfile: `${out}.umd.js`,
-            ...umd(globalName),
-        },
+        { format: "iife", globalName, outfile: `${out}.iife.js` },
     ];
 
     await Promise.all(

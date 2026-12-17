@@ -21,7 +21,7 @@ import "@grimlink/grid-board";
 import "@grimlink/grid-board/grid-board.css";
 ```
 
-A UMD build covers plain script tags and AMD loaders. It exposes a `GridBoard` global.
+For plain script tags, the IIFE build defines the element and exposes a `GridBoard` global. It never calls `define`, so it is safe on pages that also run an AMD loader such as RequireJS.
 
 ```html
 <link
@@ -29,7 +29,7 @@ A UMD build covers plain script tags and AMD loaders. It exposes a `GridBoard` g
     href="https://cdn.jsdelivr.net/npm/@grimlink/grid-board/dist/grid-board.min.css"
 >
 <script
-    src="https://cdn.jsdelivr.net/npm/@grimlink/grid-board/dist/grid-board.umd.min.js"
+    src="https://cdn.jsdelivr.net/npm/@grimlink/grid-board/dist/grid-board.iife.min.js"
 ></script>
 ```
 

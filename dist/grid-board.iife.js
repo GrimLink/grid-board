@@ -1,8 +1,3 @@
-(function (root, factory) {
-    if (typeof define === "function" && define.amd) define([], factory);
-    else if (typeof module === "object" && module.exports) module.exports = factory();
-    else root.GridBoard = factory();
-})(typeof self !== "undefined" ? self : this, function () {
 "use strict";
 var GridBoard = (() => {
   var __defProp = Object.defineProperty;
@@ -714,6 +709,8 @@ var GridBoard = (() => {
   // src/pointer.js
   var RESIZE_EDGES = ["n", "e", "s", "w", "ne", "se", "sw", "nw"];
   var DRAG_THRESHOLD = 4;
+  var SCROLL_ZONE = 48;
+  var SCROLL_SPEED = 16;
   function measure(grid, columns) {
     const style = getComputedStyle(grid);
     const rect = grid.getBoundingClientRect();
@@ -736,6 +733,30 @@ var GridBoard = (() => {
       x: metrics.rtl ? metrics.left - point.clientX : point.clientX - metrics.left,
       y: point.clientY - metrics.top
     };
+  }
+  function edgeSpeed(y, top, bottom) {
+    const zone = Math.min(SCROLL_ZONE, (bottom - top) / 4);
+    if (zone <= 0) {
+      return 0;
+    }
+    if (y < top + zone) {
+      return -Math.ceil(SCROLL_SPEED * Math.min(1, (top + zone - y) / zone));
+    }
+    if (y > bottom - zone) {
+      return Math.ceil(
+        SCROLL_SPEED * Math.min(1, (y - bottom + zone) / zone)
+      );
+    }
+    return 0;
+  }
+  function scrollParent(el) {
+    for (let node = el.parentElement; node; node = node.parentElement) {
+      const { overflowY } = getComputedStyle(node);
+      if (/auto|scroll|overlay/.test(overflowY) && node.scrollHeight > node.clientHeight) {
+        return node;
+      }
+    }
+    return document.scrollingElement ?? document.documentElement;
   }
   function resizeRect(rect, edge, dc, dr, limits, rtl = false) {
     const east = edge.includes("e");
@@ -927,6 +948,14 @@ var GridBoard = (() => {
     #drag = null;
     /** @type {string} */
     #dragKey = "";
+    /** @type {{clientX: number, clientY: number}|null} Last pointer position of a drag, replayed while scrolling. */
+    #dragPoint = null;
+    /** @type {Element|null} */
+    #scroller = null;
+    /** @type {number} Rows a drag may scroll down to: the layout at the start plus the item. */
+    #scrollRows = 0;
+    /** @type {number} */
+    #scrollFrame = 0;
     /** @type {WeakSet<Element>} */
     #placed = /* @__PURE__ */ new WeakSet();
     /** @type {WeakMap<Element, Animation>} */
@@ -1812,13 +1841,28 @@ var GridBoard = (() => {
         this.#pending = null;
         this.#beginDrag(pending, pending.el, "move");
       }
+      if (!this.#drag || event.pointerId !== this.#drag.pointerId) {
+        return;
+      }
+      this.#dragPoint = { clientX: event.clientX, clientY: event.clientY };
+      this.#dragTo(this.#dragPoint);
+      if (!this.#scrollFrame) {
+        this.#scrollFrame = requestAnimationFrame(this.#autoScroll);
+      }
+    }
+    /**
+     * Snaps the dragged item to the cell under a pointer position.
+     * @param {{clientX: number, clientY: number}} point
+     * @returns {void}
+     */
+    #dragTo(point) {
       const drag = this.#drag;
       const active = this.#active;
-      if (!drag || !active || event.pointerId !== drag.pointerId) {
+      if (!drag || !active) {
         return;
       }
       const metrics = measure(this, this.#engine.columns);
-      const { target, dx, dy } = dragTarget(drag, event, metrics);
+      const { target, dx, dy } = dragTarget(drag, point, metrics);
       const key = JSON.stringify(target);
       if (key !== this.#dragKey) {
         this.#dragKey = key;
@@ -1839,6 +1883,37 @@ var GridBoard = (() => {
         active.el.style.translate = `${metrics.rtl ? -x : x}px ${y}px`;
       }
     }
+    /**
+     * Scrolls while a drag holds the pointer near the top or bottom of the visible
+     * area, one step per frame, and moves the item along with the content.
+     * Scrolling down stops one item height below the layout the drag started with,
+     * as the grid grows with the item and would otherwise scroll forever.
+     * @type {FrameRequestCallback}
+     */
+    #autoScroll = () => {
+      this.#scrollFrame = 0;
+      const point = this.#dragPoint;
+      const scroller = this.#scroller;
+      if (!this.#drag || !point || !scroller) {
+        return;
+      }
+      const page = scroller === document.scrollingElement;
+      const area = page ? null : scroller.getBoundingClientRect();
+      const top = Math.max(area?.top ?? 0, 0);
+      const bottom = Math.min(area?.bottom ?? innerHeight, innerHeight);
+      const speed = edgeSpeed(point.clientY, top, bottom);
+      const metrics = measure(this, this.#engine.columns);
+      if (!speed || speed < 0 && top <= this.getBoundingClientRect().top || speed > 0 && bottom >= metrics.top + this.#scrollRows * metrics.rowStep) {
+        return;
+      }
+      const before = scroller.scrollTop;
+      scroller.scrollBy({ top: speed, behavior: "instant" });
+      if (scroller.scrollTop === before) {
+        return;
+      }
+      this.#dragTo(point);
+      this.#scrollFrame = requestAnimationFrame(this.#autoScroll);
+    };
     /**
      * @param {PointerEvent} event
      * @returns {void}
@@ -1892,6 +1967,8 @@ var GridBoard = (() => {
         }
       };
       this.#dragKey = "";
+      this.#scroller = scrollParent(this);
+      this.#scrollRows = this.#engine.getRows() + node.h;
       try {
         this.setPointerCapture(point.pointerId);
       } catch {
@@ -1912,7 +1989,11 @@ var GridBoard = (() => {
       ["pointermove", "pointerup", "pointercancel"].forEach(
         (type) => this.removeEventListener(type, this)
       );
+      cancelAnimationFrame(this.#scrollFrame);
+      this.#scrollFrame = 0;
       this.#drag = null;
+      this.#dragPoint = null;
+      this.#scroller = null;
       this.#pending = null;
     }
     /**
@@ -2208,5 +2289,3 @@ var GridBoard = (() => {
   }
   return __toCommonJS(index_exports);
 })();
-return GridBoard;
-});
