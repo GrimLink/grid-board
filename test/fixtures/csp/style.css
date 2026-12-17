@@ -1,0 +1,8 @@
+grid-board {
+    --grid-cell-height: 100px;
+    --grid-gap: 10px;
+}
+
+[data-grid-item] {
+    border: 1px solid;
+}
