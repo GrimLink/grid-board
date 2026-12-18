@@ -11,7 +11,7 @@ Most dashboard grid libraries are not accessible, including the popular [GridSta
 
 Grid Board is built from the ground up to fix that. It is inspired by GridStack but shares no code with it.
 
-- Every move and resize works with a keyboard, with single clicks, or with a drag.
+- Every move and resize works with a keyboard, with a drag, or with single click buttons you mark with `data-grid-action` or `data-grid-size`.
 - Every change is announced to screen reader users, in your own language.
 - Items are laid out with CSS grid, and the DOM stays in reading order.
 - It is a plain custom element, so it works with any framework or none.
@@ -67,7 +67,7 @@ Add the `editing` attribute to make items movable and resizable.
 - [Keyboard and pointer](docs/keyboard-and-pointer.md), every way to move and resize an item
 - [Attributes](docs/attributes.md) of the grid and its items
 - [Properties, methods and events](docs/api.md) to script the grid
-- [Labels](docs/labels.md) to translate the announcements and controls
+- [Labels](docs/labels.md) to translate the announcements
 - [Styling](docs/styling.md) with custom properties and state attributes
 
 ## Demo

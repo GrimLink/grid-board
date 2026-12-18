@@ -79,23 +79,12 @@
 }
 
 /* Hidden must win over consumer display utilities on the same element */
-:where(grid-board)
-    :where(
-        [data-grid-handle],
-        [data-grid-controls],
-        [data-grid-control]
-    )[hidden] {
+:where(grid-board) :where([data-grid-handle])[hidden] {
     /* biome-ignore lint/complexity/noImportantStyles: author display rules must not reveal hidden parts */
     display: none !important;
 }
 
-:where(grid-board) :where([data-grid-controls] button) {
-    min-inline-size: var(--grid-handle-size, 24px);
-    min-block-size: var(--grid-handle-size, 24px);
-}
-
-:where(grid-board)
-    :where([data-grid-controls] button, [data-grid-item]):focus-visible {
+:where(grid-board) > :where([data-grid-item]):focus-visible {
     outline: var(--grid-focus-ring, 2px solid currentColor);
     outline-offset: 2px;
 }
@@ -223,30 +212,6 @@
     cursor: nwse-resize;
 }
 
-/* Floats over the bottom edge of the picked up item, in the grid so the item never clips it */
-:where(grid-board) > :where([data-grid-controls]) {
-    z-index: 6;
-    flex-wrap: wrap;
-    justify-content: center;
-    max-inline-size: max(100%, 10rem);
-    grid-column: calc(var(--x, 0) + 1) / span var(--w, 1);
-    grid-row: calc(var(--y, 0) + var(--h, 1)) / span 1;
-    align-self: end;
-    justify-self: center;
-    display: flex;
-    translate: 0 50%;
-    cursor: auto;
-}
-
-:where(grid-board) :where([data-grid-controls] button) {
-    display: inline-grid;
-    place-items: center;
-}
-
-:where(grid-board) :where([data-grid-control="narrower"]) {
-    margin-inline-start: var(--grid-toolbar-gap, 0.5rem);
-}
-
 /*
  * The grid is the query container for its items. The element adds the
  * @container rule for its stack-below value, since a query cannot read an attribute.
@@ -272,10 +237,6 @@
 
     :where(grid-board) > :where([data-grid-placeholder]) {
         border-color: Highlight;
-    }
-
-    :where(grid-board) :where([data-grid-controls]) {
-        border: 1px solid CanvasText;
     }
 
     :where(grid-board) :where([data-grid-handle="resize"]) {

@@ -17,17 +17,19 @@ The grid and its items are set up with HTML attributes, so a layout works withou
 
 ## Item attributes
 
-| Attribute                  | Description                                                       |
-| -------------------------- | ----------------------------------------------------------------- |
-| `data-grid-item`           | Marks a child as an item. Its value is the id, generated if empty |
-| `data-x`, `data-y`         | Column and row, starting at 0                                     |
-| `data-w`, `data-h`         | Width and height in cells, 1 by default                           |
-| `data-min-w`, `data-max-w` | Width limits                                                      |
-| `data-min-h`, `data-max-h` | Height limits                                                     |
-| `data-locked`              | Cannot be moved or resized, and others cannot push it             |
-| `data-no-move`             | Can be resized, not moved                                         |
-| `data-no-resize`           | Can be moved, not resized                                         |
-| `data-grid-keep`           | On content inside an item: stays interactive while editing        |
-| `data-grid-drag`           | On content inside an item: a surface that starts a touch drag     |
+| Attribute                  | Description                                                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `data-grid-item`           | Marks a child as an item. Its value is the id, generated if empty                                                      |
+| `data-x`, `data-y`         | Column and row, starting at 0                                                                                          |
+| `data-w`, `data-h`         | Width and height in cells, 1 by default                                                                                |
+| `data-min-w`, `data-max-w` | Width limits                                                                                                           |
+| `data-min-h`, `data-max-h` | Height limits                                                                                                          |
+| `data-locked`              | Cannot be moved or resized, and others cannot push it                                                                  |
+| `data-no-move`             | Can be resized, not moved                                                                                              |
+| `data-no-resize`           | Can be moved, not resized                                                                                              |
+| `data-grid-keep`           | On content inside an item: stays interactive while editing                                                             |
+| `data-grid-drag`           | On content inside an item: a surface that starts a touch drag                                                          |
+| `data-grid-action`         | On a button inside an item: moves or resizes it one cell, see [Single pointer](keyboard-and-pointer.md#single-pointer) |
+| `data-grid-size`           | On a button inside an item: resize to `w` or `wxh` cells                                                               |
 
 Add your own resize handle with `data-grid-handle="resize"` and `data-grid-edge="se"` (or any other edge) inside an item, and the grid adds none of its own.

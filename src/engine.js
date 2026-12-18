@@ -353,7 +353,7 @@ export class GridEngine {
     }
 
     /**
-     * Moves a node by a number of cells, for the keyboard and the toolbar buttons.
+     * Moves a node by a number of cells, for the keyboard and the action buttons.
      * It behaves like a drag by one cell, pushing whatever is in the way down. When
      * the drag rules hold the node back (a neighbour above or beside it covered less
      * than half), the step pushes that neighbour down as well, so a node never gets stuck.

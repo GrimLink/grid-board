@@ -1,15 +1,9 @@
 /**
- * @typedef {{type: "toggle"}
- *   | {type: "cancel"}
- *   | {type: "move", dx: number, dy: number}
+ * @typedef {{type: "move", dx: number, dy: number}
  *   | {type: "resize", dw: number, dh: number}
  *   | {type: "place", edge: "start"|"end"|"top"|"bottom"}} KeyAction
  */
 export type KeyAction = {
-    type: "toggle";
-} | {
-    type: "cancel";
-} | {
     type: "move";
     dx: number;
     dy: number;
@@ -22,14 +16,13 @@ export type KeyAction = {
     edge: "start" | "end" | "top" | "bottom";
 };
 /**
- * Maps a key press on a focused item to a grid action. Moving and resizing work
- * with or without picking the item up; Escape only cancels a pick up.
+ * Maps a key press on a focused item to a grid action, applied at once.
+ * Enter, Space and Escape are left to the page, for example to save or cancel an edit.
  * Horizontal arrows follow the visual direction, so they flip in right to left layouts.
  * @param {Pick<KeyboardEvent, "key"|"shiftKey"|"altKey"|"ctrlKey"|"metaKey">} event
- * @param {{active: boolean, rtl?: boolean}} state
+ * @param {{rtl?: boolean}} [state]
  * @returns {KeyAction|null}
  */
-export declare function keyAction(event: Pick<KeyboardEvent, "key" | "shiftKey" | "altKey" | "ctrlKey" | "metaKey">, { active, rtl }: {
-    active: boolean;
+export declare function keyAction(event: Pick<KeyboardEvent, "key" | "shiftKey" | "altKey" | "ctrlKey" | "metaKey">, { rtl }?: {
     rtl?: boolean;
 }): KeyAction | null;

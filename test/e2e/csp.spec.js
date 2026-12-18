@@ -42,9 +42,7 @@ test("works without unsafe-inline styles or scripts", async ({ page }) => {
     await page.mouse.up();
     await expect(alpha).toHaveAttribute("data-y", "1");
 
-    await alpha.click();
-    await expect(page.locator("[data-grid-controls]")).toBeVisible();
-    await page.locator('[data-grid-control="up"]').click();
+    await alpha.locator('[data-grid-action="up"]').click();
     await expect(alpha).toHaveAttribute("data-y", "0");
 
     await grid.evaluate((el) => el.removeAttribute("editing"));
