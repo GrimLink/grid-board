@@ -13,10 +13,10 @@
     "a11y"
   ],
   "homepage": "https://grimlink.com/grid-board/",
-  "bugs": "https://github.com/grimlink/grid-board/issues",
+  "bugs": "https://github.com/GrimLink/grid-board/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/grimlink/grid-board.git"
+    "url": "git+https://github.com/GrimLink/grid-board.git"
   },
   "license": "MIT",
   "author": "Sean van Zuidam",
