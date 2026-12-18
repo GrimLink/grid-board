@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 1.0.1 - 2026-12-18
+
 ### Added
 
 - `data-grid-action` and `data-grid-size` buttons, to move and resize an item with a single click
