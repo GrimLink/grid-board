@@ -10,8 +10,7 @@
     "custom-element",
     "web-component",
     "accessibility",
-    "a11y",
-    "gridstack"
+    "a11y"
   ],
   "homepage": "https://grimlink.com/grid-board/",
   "bugs": "https://github.com/grimlink/grid-board/issues",

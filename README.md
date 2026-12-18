@@ -1,14 +1,15 @@
-# grid-board
+# Grid Board
 
 An accessible, framework free custom element for draggable and resizable dashboard grids.
 
-## Why
+Most dashboard grid libraries are not accessible, including the popular [GridStack](https://gridstackjs.com). Moving and resizing only work with a mouse or touch drag. Layout changes are not announced to screen reader users. There is no single pointer alternative to dragging. Items are placed with absolute positioning, so the DOM order drifts out of sync with the visual order and the layout fights your own CSS.
 
-grid-board is inspired by [GridStack](https://gridstackjs.com). It shares no code with it.
+Grid Board is built from the ground up to fix that. It is inspired by GridStack but shares no code with it.
 
-It was built from the ground up because GridStack is not accessible. Moving and resizing only work with a mouse or touch drag, layout changes are not announced to screen reader users, there is no single pointer alternative to dragging, and items are placed with absolute positioning, which leaves the DOM order out of sync with the visual order and fights your own CSS.
-
-grid-board lays items out with CSS grid, keeps the DOM in reading order, and can be fully operated with a keyboard or with single clicks.
+- Every move and resize works with a keyboard, with single clicks, or with a drag.
+- Every change is announced to screen reader users, in your own language.
+- Items are laid out with CSS grid, and the DOM stays in reading order.
+- It is a plain custom element, so it works with any framework or none.
 
 ## Install
 
