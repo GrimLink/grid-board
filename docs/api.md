@@ -23,8 +23,7 @@ Script the grid through its properties and methods, and follow every change with
 | `compact()`                      | Moves every item up into free space, closing all gaps                                                  |
 | `serialize()`                    | Returns the layout in reading order, as `{ id, x, y, w, h }` objects                                   |
 | `load(layout)`                   | Applies a saved layout to the items with matching ids                                                  |
-| `startMove(el)`                  | Picks an item up and focuses it, as if it was activated                                                |
-| `cancel()`                       | Cancels an active move or resize and restores the layout                                               |
+| `cancel()`                       | Cancels an active pointer drag and restores the layout                                                 |
 | `nodeOf(el)`                     | Returns the layout node of an item                                                                     |
 
 Save and restore a layout:
@@ -40,15 +39,13 @@ grid.load(JSON.parse(localStorage.getItem("layout") ?? "[]"));
 
 All events bubble and are prefixed with `grid:`.
 
-| Event                                | Detail                | When                                     |
-| ------------------------------------ | --------------------- | ---------------------------------------- |
-| `grid:added`                         | `{ items }`           | Items joined the layout                  |
-| `grid:removed`                       | `{ items }`           | Items left the layout                    |
-| `grid:change`                        | `{ items }`           | Items moved or resized                   |
-| `grid:movestart`, `grid:resizestart` | `{ item }`            | A pointer drag starts                    |
-| `grid:moveend`, `grid:resizeend`     | `{ item, cancelled }` | A pointer drag ends                      |
-| `grid:pickup`                        | `{ item }`            | An item is picked up with a key or click |
-| `grid:drop`                          | `{ item, cancelled }` | A picked up item is dropped              |
+| Event                                | Detail                | When                    |
+| ------------------------------------ | --------------------- | ----------------------- |
+| `grid:added`                         | `{ items }`           | Items joined the layout |
+| `grid:removed`                       | `{ items }`           | Items left the layout   |
+| `grid:change`                        | `{ items }`           | Items moved or resized  |
+| `grid:movestart`, `grid:resizestart` | `{ item }`            | A pointer drag starts   |
+| `grid:moveend`, `grid:resizeend`     | `{ item, cancelled }` | A pointer drag ends     |
 
 `items` holds layout nodes (`{ id, el, x, y, w, h }`), `item` is the element.
 

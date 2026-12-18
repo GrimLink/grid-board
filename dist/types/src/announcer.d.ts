@@ -2,21 +2,9 @@
  * @typedef {object} GridLabels
  * @property {string} item Fallback name for an item without a heading or label.
  * @property {string} roledescription Describes what an item is in edit mode.
- * @property {string} controls Accessible name of the move and resize toolbar.
- * @property {string} moveLeft
- * @property {string} moveUp
- * @property {string} moveDown
- * @property {string} moveRight
- * @property {string} wider
- * @property {string} narrower
- * @property {string} taller
- * @property {string} shorter
  * @property {string} instructions
- * @property {string} pickedUp
  * @property {string} moved
  * @property {string} resized
- * @property {string} dropped
- * @property {string} cancelled
  */
 export type GridLabels = {
     /**
@@ -27,24 +15,9 @@ export type GridLabels = {
      * Describes what an item is in edit mode.
      */
     roledescription: string;
-    /**
-     * Accessible name of the move and resize toolbar.
-     */
-    controls: string;
-    moveLeft: string;
-    moveUp: string;
-    moveDown: string;
-    moveRight: string;
-    wider: string;
-    narrower: string;
-    taller: string;
-    shorter: string;
     instructions: string;
-    pickedUp: string;
     moved: string;
     resized: string;
-    dropped: string;
-    cancelled: string;
 };
 /** @type {GridLabels} */
 export declare const LABELS: GridLabels;

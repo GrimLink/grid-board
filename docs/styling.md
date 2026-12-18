@@ -16,13 +16,12 @@ Set these custom properties on the grid:
 | `--grid-placeholder-radius` | `0`                              | Radius of the placeholder and the cells                        |
 | `--grid-cell-stroke`        | `currentColor`                   | Dashed border of the empty cells while editing                 |
 | `--grid-cell-opacity`       | `0.2`                            | Opacity of the empty cells                                     |
-| `--grid-focus-ring`         | `2px solid currentColor`         | Outline of a focused item or toolbar button                    |
-| `--grid-handle-size`        | `24px`                           | Size of the corner handles and toolbar buttons                 |
+| `--grid-focus-ring`         | `2px solid currentColor`         | Outline of a focused item                                      |
+| `--grid-handle-size`        | `24px`                           | Size of the corner handles                                     |
 | `--grid-resize-edge`        | `8px`                            | Thickness of the edge handles                                  |
 | `--grid-resize-icon`        | grip lines                       | Mask image of the corner grip, drawn for the south east corner |
 | `--grid-resize-icon-size`   | `14px`                           | Size of the corner grip                                        |
 | `--grid-resize-icon-inset`  | `4px`                            | Distance of the corner grip from the corner                    |
-| `--grid-toolbar-gap`        | `0.5rem`                         | Space between the move and resize buttons                      |
 | `--grid-duration`           | `200ms`                          | Duration of the slide animation                                |
 | `--grid-easing`             | `cubic-bezier(0.2, 0.8, 0.2, 1)` | Easing of the slide animation                                  |
 
@@ -32,14 +31,13 @@ The resize grips take the text color, so set `color` on `[data-grid-handle="resi
 
 The grid sets state attributes you can style:
 
-| Selector                     | State                                                      |
-| ---------------------------- | ---------------------------------------------------------- |
-| `grid-board[editing]`        | Edit mode                                                  |
-| `grid-board[data-grid-busy]` | A move or resize is in progress (`pointer` while dragging) |
-| `[data-grid-active]`         | The item being moved or resized                            |
-| `[data-grid-placeholder]`    | The drop placeholder                                       |
-| `[data-grid-cells]`          | The empty cells shown while editing                        |
-| `[data-grid-controls]`       | The move and resize toolbar                                |
+| Selector                     | State                               |
+| ---------------------------- | ----------------------------------- |
+| `grid-board[editing]`        | Edit mode                           |
+| `grid-board[data-grid-busy]` | A pointer drag is in progress       |
+| `[data-grid-active]`         | The item being moved or resized     |
+| `[data-grid-placeholder]`    | The drop placeholder                |
+| `[data-grid-cells]`          | The empty cells shown while editing |
 
 ## Motion
 

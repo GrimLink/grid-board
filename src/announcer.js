@@ -2,43 +2,18 @@
  * @typedef {object} GridLabels
  * @property {string} item Fallback name for an item without a heading or label.
  * @property {string} roledescription Describes what an item is in edit mode.
- * @property {string} controls Accessible name of the move and resize toolbar.
- * @property {string} moveLeft
- * @property {string} moveUp
- * @property {string} moveDown
- * @property {string} moveRight
- * @property {string} wider
- * @property {string} narrower
- * @property {string} taller
- * @property {string} shorter
  * @property {string} instructions
- * @property {string} pickedUp
  * @property {string} moved
  * @property {string} resized
- * @property {string} dropped
- * @property {string} cancelled
  */
 
 /** @type {GridLabels} */
 export const LABELS = {
     item: "Item",
     roledescription: "movable item",
-    controls: "Move or resize %1",
-    moveLeft: "Move left",
-    moveUp: "Move up",
-    moveDown: "Move down",
-    moveRight: "Move right",
-    wider: "Wider",
-    narrower: "Narrower",
-    taller: "Taller",
-    shorter: "Shorter",
-    instructions:
-        "Arrow keys move, Shift and arrow keys resize. Space or Enter picks up, then Space or Enter drops and Escape cancels.",
-    pickedUp: "%1 picked up at row %2, column %3.",
+    instructions: "Arrow keys move, Shift and arrow keys resize.",
     moved: "%1 moved to row %2, column %3.",
     resized: "%1 resized to %2 columns by %3 rows.",
-    dropped: "%1 dropped at row %2, column %3.",
-    cancelled: "Move cancelled. %1 is back at row %2, column %3.",
 };
 
 /**

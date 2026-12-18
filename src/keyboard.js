@@ -1,7 +1,5 @@
 /**
- * @typedef {{type: "toggle"}
- *   | {type: "cancel"}
- *   | {type: "move", dx: number, dy: number}
+ * @typedef {{type: "move", dx: number, dy: number}
  *   | {type: "resize", dw: number, dh: number}
  *   | {type: "place", edge: "start"|"end"|"top"|"bottom"}} KeyAction
  */
@@ -23,24 +21,16 @@ const EDGES = {
 };
 
 /**
- * Maps a key press on a focused item to a grid action. Moving and resizing work
- * with or without picking the item up; Escape only cancels a pick up.
+ * Maps a key press on a focused item to a grid action, applied at once.
+ * Enter, Space and Escape are left to the page, for example to save or cancel an edit.
  * Horizontal arrows follow the visual direction, so they flip in right to left layouts.
  * @param {Pick<KeyboardEvent, "key"|"shiftKey"|"altKey"|"ctrlKey"|"metaKey">} event
- * @param {{active: boolean, rtl?: boolean}} state
+ * @param {{rtl?: boolean}} [state]
  * @returns {KeyAction|null}
  */
-export function keyAction(event, { active, rtl = false }) {
+export function keyAction(event, { rtl = false } = {}) {
     if (event.altKey || event.ctrlKey || event.metaKey) {
         return null;
-    }
-
-    if (event.key === " " || event.key === "Enter") {
-        return { type: "toggle" };
-    }
-
-    if (event.key === "Escape") {
-        return active ? { type: "cancel" } : null;
     }
 
     const arrow = ARROWS[event.key];

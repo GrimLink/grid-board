@@ -30,7 +30,6 @@ import {
  * @property {HTMLElement} el
  * @property {ItemNode} node
  * @property {"move"|"resize"} mode
- * @property {"pointer"|"pick"} source `pick` covers the keyboard and single pointer clicks.
  * @property {GridSnapshot} snapshot Layout at the start, used to cancel and to compute pointer targets.
  */
 
@@ -45,81 +44,31 @@ import {
 export const TAG = "grid-board";
 
 const ITEM = "[data-grid-item]";
-const KEEP = "[data-grid-handle], [data-grid-keep]";
+const ACTION = "[data-grid-action], [data-grid-size]";
+const KEEP = `[data-grid-handle], [data-grid-keep], ${ACTION}`;
 const INTERACTIVE =
     "a[href], button, input, select, textarea, summary, label, [contenteditable], [tabindex]";
 const HEADING = "h1, h2, h3, h4, h5, h6, [role='heading']";
-
-/**
- * Builds an inline icon. Icons are decorative, the buttons carry the name.
- * @param {string} body
- * @returns {string}
- */
-function icon(body) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
-}
 
 /** @type {Array<"x"|"y"|"w"|"h">} */
 const RECT_KEYS = ["x", "y", "w", "h"];
 
 /**
- * @typedef {object} Control
+ * @typedef {object} Action
  * @property {"move"|"resize"} type
  * @property {[number, number]} step Cells in x and y. Move steps are visual, so x flips in right to left layouts.
- * @property {string} icon
- * @property {"moveLeft"|"moveUp"|"moveDown"|"moveRight"|"narrower"|"wider"|"shorter"|"taller"} label
  */
 
-/** @type {Record<string, Control>} */
-const CONTROLS = {
-    left: {
-        type: "move",
-        step: [-1, 0],
-        icon: icon('<path d="M19 12H5m6-6-6 6 6 6"/>'),
-        label: "moveLeft",
-    },
-    up: {
-        type: "move",
-        step: [0, -1],
-        icon: icon('<path d="M12 19V5m-6 6 6-6 6 6"/>'),
-        label: "moveUp",
-    },
-    down: {
-        type: "move",
-        step: [0, 1],
-        icon: icon('<path d="M12 5v14m-6-6 6 6 6-6"/>'),
-        label: "moveDown",
-    },
-    right: {
-        type: "move",
-        step: [1, 0],
-        icon: icon('<path d="M5 12h14m-6-6 6 6-6 6"/>'),
-        label: "moveRight",
-    },
-    narrower: {
-        type: "resize",
-        step: [-1, 0],
-        icon: icon('<path d="m4 8 4 4-4 4M20 8l-4 4 4 4"/>'),
-        label: "narrower",
-    },
-    wider: {
-        type: "resize",
-        step: [1, 0],
-        icon: icon('<path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>'),
-        label: "wider",
-    },
-    shorter: {
-        type: "resize",
-        step: [0, -1],
-        icon: icon('<path d="m8 4 4 4 4-4M8 20l4-4 4 4"/>'),
-        label: "shorter",
-    },
-    taller: {
-        type: "resize",
-        step: [0, 1],
-        icon: icon('<path d="m8 8 4-4 4 4M8 16l4 4 4-4"/>'),
-        label: "taller",
-    },
+/** @type {Record<string, Action>} */
+const ACTIONS = {
+    left: { type: "move", step: [-1, 0] },
+    up: { type: "move", step: [0, -1] },
+    down: { type: "move", step: [0, 1] },
+    right: { type: "move", step: [1, 0] },
+    narrower: { type: "resize", step: [-1, 0] },
+    wider: { type: "resize", step: [1, 0] },
+    shorter: { type: "resize", step: [0, -1] },
+    taller: { type: "resize", step: [0, 1] },
 };
 
 /** Landmark and widget roles keep their own role; anything else becomes a group, so it can carry a name. */
@@ -171,6 +120,20 @@ function setAttr(el, name, value) {
     }
 }
 
+/**
+ * Parses a `data-grid-size` value, `w` or `wxh`.
+ * @param {string} value
+ * @returns {{w: number|null, h: number|null}}
+ */
+function parseSize(value) {
+    const [w, h] = value.split("x").map((part) => Number.parseInt(part, 10));
+
+    return {
+        w: Number.isInteger(w) ? w : null,
+        h: Number.isInteger(h) ? h : null,
+    };
+}
+
 /** @type {WeakMap<Document|ShadowRoot, {sheet: CSSStyleSheet, values: Set<string>}>} */
 const stackSheets = new WeakMap();
 
@@ -220,8 +183,6 @@ function addStackRule(root, value) {
  * @fires CustomEvent#grid:moveend
  * @fires CustomEvent#grid:resizestart
  * @fires CustomEvent#grid:resizeend
- * @fires CustomEvent#grid:pickup
- * @fires CustomEvent#grid:drop
  */
 export class GridBoard extends HTMLElement {
     static observedAttributes = [
@@ -266,8 +227,6 @@ export class GridBoard extends HTMLElement {
     #animations = new WeakMap();
     /** @type {WeakMap<Element, Record<string, string|null>>} Item attributes from before edit mode. */
     #savedAttributes = new WeakMap();
-    /** @type {HTMLElement|null} Resize buttons shown below the picked up item. */
-    #toolbar = null;
     /** @type {Element|null} Element that animates itself and must not be slid by a render. */
     #still = null;
     /** @type {PendingPress|null} */
@@ -278,8 +237,8 @@ export class GridBoard extends HTMLElement {
     #cells = null;
     /** @type {Set<HTMLElement>} */
     #inerted = new Set();
-    /** @type {boolean} */
-    #reordering = false;
+    /** @type {Set<HTMLElement>} Items inserted in the current task, see #reorder */
+    #fresh = new Set();
     /** @type {boolean} */
     #pointerDown = false;
     /** @type {boolean} */
@@ -292,7 +251,7 @@ export class GridBoard extends HTMLElement {
     connectedCallback() {
         if (!this.#listening) {
             this.#listening = true;
-            ["pointerdown", "keydown", "focusout", "click"].forEach((type) =>
+            ["pointerdown", "keydown", "click"].forEach((type) =>
                 this.addEventListener(type, this),
             );
         }
@@ -306,7 +265,7 @@ export class GridBoard extends HTMLElement {
     disconnectedCallback() {
         this.#mutations.disconnect();
         this.#endPointer();
-        this.#finish(false, { refocus: false });
+        this.#finish(false);
     }
 
     /**
@@ -321,7 +280,7 @@ export class GridBoard extends HTMLElement {
                 const columns = Math.max(1, intAttr(this, "columns") ?? 12);
 
                 if (columns !== this.#engine.columns) {
-                    this.#finish(false, { refocus: false });
+                    this.#finish(false);
                     this.#commit(this.#engine.setColumns(columns));
                 }
                 break;
@@ -497,7 +456,7 @@ export class GridBoard extends HTMLElement {
      * @returns {void}
      */
     compact() {
-        this.#finish(false, { refocus: false });
+        this.#finish(false);
         this.#commit(this.#engine.compact());
     }
 
@@ -516,7 +475,7 @@ export class GridBoard extends HTMLElement {
      * @returns {void}
      */
     load(layout) {
-        this.#finish(false, { refocus: false });
+        this.#finish(false);
 
         const known = layout.filter((item) => this.#engine.get(item.id));
         const listed = new Set(known.map((item) => item.id));
@@ -528,23 +487,7 @@ export class GridBoard extends HTMLElement {
     }
 
     /**
-     * Picks an item up as if it was activated, and focuses it.
-     * @param {HTMLElement} el
-     * @returns {boolean} whether the item was picked up
-     */
-    startMove(el) {
-        if (!this.#editing || this.#active || !this.#nodes.has(el)) {
-            return false;
-        }
-
-        this.#pick(el);
-        el.focus();
-
-        return this.#active !== null;
-    }
-
-    /**
-     * Cancels an active move or resize and restores the layout from before it started.
+     * Cancels an active pointer drag and restores the layout from before it started.
      * @returns {void}
      */
     cancel() {
@@ -569,8 +512,6 @@ export class GridBoard extends HTMLElement {
             }
         } else if (event instanceof KeyboardEvent) {
             this.#onKeyDown(event);
-        } else if (event instanceof FocusEvent) {
-            this.#onFocusOut(event);
         } else if (event instanceof MouseEvent) {
             this.#onClick(event);
         }
@@ -623,6 +564,10 @@ export class GridBoard extends HTMLElement {
                 this.#nodes.set(el, node);
                 this.#decorate(node);
                 added.push(node);
+
+                if (!silent) {
+                    this.#markFresh(el);
+                }
             },
         );
 
@@ -684,7 +629,7 @@ export class GridBoard extends HTMLElement {
 
         if (this.#active?.el === el) {
             this.#endPointer();
-            this.#finish(false, { refocus: false });
+            this.#finish(false);
         }
 
         this.#engine.remove(node.id);
@@ -810,7 +755,7 @@ export class GridBoard extends HTMLElement {
     }
 
     /**
-     * Applies the current labels to the items, the resize toolbar and the instructions.
+     * Applies the current labels to the items and the instructions.
      * @returns {void}
      */
     #refreshLabels() {
@@ -818,27 +763,6 @@ export class GridBoard extends HTMLElement {
         this.#engine.nodes.filter(hasElement).forEach((node) => {
             this.#syncItem(node);
         });
-
-        const toolbar = this.#toolbar;
-
-        if (toolbar) {
-            toolbar
-                .querySelectorAll("[data-grid-control]")
-                .forEach((button) => {
-                    const control =
-                        CONTROLS[
-                            button.getAttribute("data-grid-control") ?? ""
-                        ];
-
-                    if (control) {
-                        setAttr(
-                            button,
-                            "aria-label",
-                            this.#labels[control.label],
-                        );
-                    }
-                });
-        }
     }
 
     /**
@@ -914,10 +838,7 @@ export class GridBoard extends HTMLElement {
         const motion = this.#motion();
         /** @type {Array<[Element, DOMRect]>} */
         const moving = [];
-        const dragged =
-            this.#active?.source === "pointer" && this.#active.mode === "move"
-                ? this.#active.el
-                : null;
+        const dragged = this.#active?.mode === "move" ? this.#active.el : null;
 
         // Read every old box before writing anything, so the browser lays out only once
         if (motion) {
@@ -963,9 +884,8 @@ export class GridBoard extends HTMLElement {
             });
 
             this.#syncItem(node);
+            this.#syncActions(node);
         });
-
-        this.#syncToolbar();
 
         if (this.#placeholder && this.#active) {
             for (const key of RECT_KEYS) {
@@ -1077,69 +997,6 @@ export class GridBoard extends HTMLElement {
     }
 
     /**
-     * Shows the move and resize buttons over the bottom edge of the picked up item.
-     * They live in the grid, not in the item, so a small or clipped item never hides
-     * them. This is the single pointer alternative to dragging.
-     * @returns {void}
-     */
-    #syncToolbar() {
-        const active = this.#active;
-        const show = active?.source === "pick" && this.#editing;
-
-        if (!show) {
-            if (this.#toolbar) {
-                this.#toolbar.hidden = true;
-            }
-
-            return;
-        }
-
-        let toolbar = this.#toolbar;
-
-        if (!toolbar?.isConnected) {
-            const created = document.createElement("div");
-
-            created.setAttribute("role", "group");
-            created.setAttribute("data-grid-controls", "");
-            Object.entries(CONTROLS).forEach(([name, control]) => {
-                const button = document.createElement("button");
-
-                button.type = "button";
-                button.setAttribute("data-grid-control", name);
-                button.setAttribute("aria-label", this.#labels[control.label]);
-                button.innerHTML = control.icon;
-                created.append(button);
-            });
-            this.append(created);
-            toolbar = created;
-            this.#toolbar = toolbar;
-        }
-
-        toolbar.hidden = false;
-        setAttr(
-            toolbar,
-            "aria-label",
-            format(this.#labels.controls, this.#nameOf(active.el)),
-        );
-
-        for (const key of RECT_KEYS) {
-            toolbar.style.setProperty(`--${key}`, String(active.node[key]));
-        }
-
-        toolbar.querySelectorAll("[data-grid-control]").forEach((button) => {
-            const control =
-                CONTROLS[button.getAttribute("data-grid-control") ?? ""];
-
-            if (button instanceof HTMLElement && control) {
-                button.hidden =
-                    control.type === "move"
-                        ? !!active.node.noMove
-                        : !!active.node.noResize;
-            }
-        });
-    }
-
-    /**
      * While an item is active the other items are inert. While editing, item
      * content is inert too (unless `inert-content="false"`), so keyboard users
      * only tab through the grid controls.
@@ -1219,11 +1076,16 @@ export class GridBoard extends HTMLElement {
             return;
         }
 
+        // A node inserted and moved in the same task reaches mutation observers as both
+        // added and removed, which frameworks such as Alpine read as a move and never initialise
+        if (this.#fresh.size) {
+            return;
+        }
+
         const focused = document.activeElement;
         /** @type {((node: Node, child: Node|null) => void)|undefined} */
         const moveBefore = Reflect.get(this, "moveBefore");
 
-        this.#reordering = true;
         desired.forEach((el) => {
             try {
                 moveBefore ? moveBefore.call(this, el, null) : this.append(el);
@@ -1231,7 +1093,6 @@ export class GridBoard extends HTMLElement {
                 this.append(el);
             }
         });
-        this.#reordering = false;
 
         if (
             focused instanceof HTMLElement &&
@@ -1240,6 +1101,22 @@ export class GridBoard extends HTMLElement {
         ) {
             focused.focus({ preventScroll: true });
         }
+    }
+
+    /**
+     * Holds back reordering until the task that inserted the element has ended.
+     * @param {HTMLElement} el
+     * @returns {void}
+     */
+    #markFresh(el) {
+        if (!this.#fresh.size) {
+            setTimeout(() => {
+                this.#fresh.clear();
+                this.#reorder();
+            });
+        }
+
+        this.#fresh.add(el);
     }
 
     /**
@@ -1255,7 +1132,7 @@ export class GridBoard extends HTMLElement {
 
         if (!editing) {
             this.#endPointer();
-            this.#finish(true, { refocus: false });
+            this.#finish(true);
         }
 
         this.#refreshLabels();
@@ -1577,7 +1454,7 @@ export class GridBoard extends HTMLElement {
         ["pointermove", "pointerup", "pointercancel"].forEach((type) =>
             this.addEventListener(type, this),
         );
-        this.#start(el, mode, "pointer");
+        this.#start(el, mode);
     }
 
     /**
@@ -1617,9 +1494,8 @@ export class GridBoard extends HTMLElement {
 
     /**
      * Keyboard control on a focused item. Arrow keys move it and Shift with the
-     * arrow keys resizes it, each step applied at once. Space or Enter picks it up,
-     * so Escape can undo the whole move and a click on a cell can place it.
-     * Every handled key stops here, host pages often bind Enter and Escape on `window`.
+     * arrow keys resizes it, each step applied at once. Handled keys stop here,
+     * the rest (such as Enter and Escape) reach the page.
      * @param {KeyboardEvent} event
      * @returns {void}
      */
@@ -1631,7 +1507,7 @@ export class GridBoard extends HTMLElement {
             this.#drag ||
             !(el instanceof HTMLElement) ||
             !el.matches(ITEM) ||
-            (this.#active && this.#active.el !== el)
+            this.#active
         ) {
             return;
         }
@@ -1643,7 +1519,6 @@ export class GridBoard extends HTMLElement {
         }
 
         const action = keyAction(event, {
-            active: this.#active !== null,
             rtl: getComputedStyle(this).direction === "rtl",
         });
 
@@ -1653,18 +1528,6 @@ export class GridBoard extends HTMLElement {
 
         event.stopPropagation();
         event.preventDefault();
-
-        if (action.type === "toggle") {
-            this.#toggle(el);
-
-            return;
-        }
-
-        if (action.type === "cancel") {
-            this.#finish(false);
-
-            return;
-        }
 
         const before = this.#engine.snapshot();
         const { id } = node;
@@ -1701,20 +1564,15 @@ export class GridBoard extends HTMLElement {
                 break;
         }
 
-        if (this.#active) {
-            this.#render();
-        } else {
-            this.#commit(this.#engine.changedSince(before));
-        }
+        this.#commit(this.#engine.changedSince(before));
 
         this.#announce(action.type === "resize" ? "resized" : "moved", node);
         el.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
 
     /**
-     * Handles the single pointer alternative to dragging: a click on an item picks
-     * it up or drops it, the toolbar buttons move or resize it by one cell, and a
-     * click anywhere else in the grid drops it where it is.
+     * Runs the `data-grid-action` and `data-grid-size` buttons inside an item, the
+     * single pointer alternative to dragging. A click right after a drag is swallowed.
      * @param {MouseEvent} event
      * @returns {void}
      */
@@ -1731,130 +1589,200 @@ export class GridBoard extends HTMLElement {
             return;
         }
 
-        const target = event.target;
-        const active = this.#active;
-        const button = target.closest("[data-grid-control]");
+        const button = event.target.closest(ACTION);
+        const el = button && this.#itemOf(button);
+        const node = el && this.#nodes.get(el);
 
-        if (button) {
-            const control =
-                CONTROLS[button.getAttribute("data-grid-control") ?? ""];
-
-            if (control && active?.source === "pick") {
-                this.#applyControl(active.node, control);
-            }
-
+        if (!button || !el || !node || this.#active) {
             return;
         }
 
-        const el = this.#itemOf(target);
-        const control = target.closest(`${INTERACTIVE}, [data-grid-keep]`);
+        event.preventDefault();
 
-        if (el) {
-            if (!control || control === el || !el.contains(control)) {
-                this.#toggle(el);
-            }
-
+        if (button.getAttribute("aria-disabled") === "true") {
             return;
         }
 
-        if (active?.source === "pick") {
-            this.#finish(true);
+        const rect = this.#actionRect(node, button);
+
+        if (!rect) {
+            return;
         }
+
+        const before = this.#engine.snapshot();
+        const moved = rect.x !== node.x || rect.y !== node.y;
+        const changed = moved
+            ? this.#engine.moveBy(node.id, rect.x - node.x, rect.y - node.y)
+            : this.#engine.update(node.id, rect);
+
+        if (!changed.length) {
+            return;
+        }
+
+        this.#commit(this.#engine.changedSince(before));
+
+        this.#announce(moved ? "moved" : "resized", node);
     }
 
     /**
-     * Moves or resizes the picked up item by one cell from a toolbar button.
+     * Returns where an action button would put its item, or null when it cannot act.
      * @param {ItemNode} node
-     * @param {Control} control
-     * @returns {void}
+     * @param {Element} button
+     * @returns {GridRect|null}
      */
-    #applyControl(node, control) {
-        const [x, y] = control.step;
+    #actionRect(node, button) {
+        if (node.locked) {
+            return null;
+        }
 
-        if (control.type === "move") {
-            if (node.noMove) {
-                return;
+        const { x, y, w, h } = node;
+        const size = button.getAttribute("data-grid-size");
+
+        if (size !== null) {
+            const preset = parseSize(size);
+            const next = { x, y, w: preset.w ?? w, h: preset.h ?? h };
+            const limits = this.#limits(node);
+
+            if (
+                node.noResize ||
+                next.w < limits.minW ||
+                next.w > limits.maxW ||
+                next.h < limits.minH ||
+                next.h > limits.maxH
+            ) {
+                return null;
             }
 
+            return next.w === w && next.h === h ? null : next;
+        }
+
+        const action = ACTIONS[button.getAttribute("data-grid-action") ?? ""];
+
+        if (!action) {
+            return null;
+        }
+
+        const [dx, dy] = action.step;
+
+        if (action.type === "move") {
             const rtl = getComputedStyle(this).direction === "rtl";
+            const next = { x: x + (rtl ? -dx : dx), y: y + dy, w, h };
 
-            this.#engine.moveBy(node.id, rtl ? -x : x, y);
-        } else {
-            if (node.noResize) {
+            if (
+                node.noMove ||
+                next.x < 0 ||
+                next.x + w > this.#engine.columns ||
+                next.y < 0 ||
+                next.y + h > this.#engine.maxRow
+            ) {
+                return null;
+            }
+
+            return next;
+        }
+
+        const limits = this.#limits(node);
+        const next = { x, y, w: w + dx, h: h + dy };
+
+        if (
+            node.noResize ||
+            next.w < limits.minW ||
+            next.w > limits.maxW ||
+            next.h < limits.minH ||
+            next.h > limits.maxH
+        ) {
+            return null;
+        }
+
+        return next;
+    }
+
+    /**
+     * The size limits of an item, within the grid.
+     * @param {ItemNode} node
+     * @returns {{minW: number, maxW: number, minH: number, maxH: number}}
+     */
+    #limits(node) {
+        const maxW = Math.min(
+            node.maxW ?? this.#engine.columns,
+            this.#engine.columns,
+        );
+        const maxH = Math.min(
+            node.maxH ?? this.#engine.maxRow,
+            this.#engine.maxRow,
+        );
+
+        return {
+            minW: Math.min(node.minW ?? 1, maxW),
+            maxW,
+            minH: Math.min(node.minH ?? 1, maxH),
+            maxH,
+        };
+    }
+
+    /**
+     * Marks the action buttons of an item that cannot act with `aria-disabled`, and the
+     * size button that matches the item with `aria-pressed`. Buttons stay focusable.
+     * @param {ItemNode} node
+     * @returns {void}
+     */
+    #syncActions(node) {
+        const el = node.el;
+
+        if (!el) {
+            return;
+        }
+
+        el.querySelectorAll(ACTION).forEach((button) => {
+            if (this.#itemOf(button) !== el) {
                 return;
             }
 
-            this.#engine.resizeBy(node.id, x, y);
-        }
+            const size = button.getAttribute("data-grid-size");
 
-        this.#render();
-        this.#announce(control.type === "move" ? "moved" : "resized", node);
+            if (
+                this.#actionRect(node, button) ||
+                this.#matchesSize(node, size)
+            ) {
+                button.removeAttribute("aria-disabled");
+            } else {
+                setAttr(button, "aria-disabled", "true");
+            }
+
+            if (size !== null) {
+                setAttr(
+                    button,
+                    "aria-pressed",
+                    String(this.#matchesSize(node, size)),
+                );
+            }
+        });
     }
 
     /**
-     * Tabbing away from a picked up item drops it in place. Its resize toolbar counts as part of it.
-     * @param {FocusEvent} event
-     * @returns {void}
+     * @param {ItemNode} node
+     * @param {string|null} size `w` or `wxh`
+     * @returns {boolean}
      */
-    #onFocusOut(event) {
-        const active = this.#active;
-
-        if (
-            this.#reordering ||
-            this.#pointerDown ||
-            active?.source !== "pick"
-        ) {
-            return;
+    #matchesSize(node, size) {
+        if (size === null) {
+            return false;
         }
 
-        const next = event.relatedTarget;
+        const preset = parseSize(size);
 
-        if (
-            !(next instanceof Node) ||
-            !(active.el.contains(next) || this.#toolbar?.contains(next))
-        ) {
-            this.#finish(true, { refocus: false });
-        }
+        return (
+            node.w === preset.w && (preset.h === null || node.h === preset.h)
+        );
     }
 
     /**
-     * Picks an item up, or drops it when it is already picked up.
-     * @param {HTMLElement} el
-     * @returns {void}
-     */
-    #toggle(el) {
-        if (!this.#active) {
-            this.#pick(el);
-        } else if (this.#active.el === el) {
-            this.#finish(true);
-        }
-    }
-
-    /**
-     * Picks an item up for keyboard or click mode.
-     * @param {HTMLElement} el
-     * @returns {void}
-     */
-    #pick(el) {
-        const node = this.#nodes.get(el);
-
-        if (!node || node.locked || (node.noMove && node.noResize)) {
-            return;
-        }
-
-        this.#refreshLabels();
-        this.#start(el, "move", "pick");
-        this.#announce("pickedUp", node);
-    }
-
-    /**
-     * Activates an item for moving or resizing.
+     * Activates an item for a pointer move or resize.
      * @param {HTMLElement} el
      * @param {"move"|"resize"} mode
-     * @param {"pointer"|"pick"} source
      * @returns {void}
      */
-    #start(el, mode, source) {
+    #start(el, mode) {
         const node = this.#nodes.get(el);
 
         if (!node) {
@@ -1865,15 +1793,14 @@ export class GridBoard extends HTMLElement {
             el,
             node,
             mode,
-            source,
             snapshot: this.#engine.snapshot(),
         };
 
         el.setAttribute("data-grid-active", mode);
-        this.setAttribute("data-grid-busy", source);
+        this.setAttribute("data-grid-busy", "pointer");
         window.addEventListener("keydown", this.#onEscape, true);
 
-        if (source === "pointer" && mode === "move") {
+        if (mode === "move") {
             this.#placeholder = document.createElement("div");
             this.#placeholder.setAttribute("data-grid-placeholder", "");
             this.#placeholder.setAttribute("aria-hidden", "true");
@@ -1881,24 +1808,23 @@ export class GridBoard extends HTMLElement {
         }
 
         this.#render();
-        this.#emit(source === "pick" ? "pickup" : `${mode}start`, { item: el });
+        this.#emit(`${mode}start`, { item: el });
     }
 
     /**
      * Ends the active move or resize, keeping or reverting the new layout.
      * @param {boolean} commit
-     * @param {{refocus?: boolean}} [options]
      * @returns {void}
      */
-    #finish(commit, { refocus = true } = {}) {
+    #finish(commit) {
         const active = this.#active;
 
         if (!active) {
             return;
         }
 
-        const { el, node, mode, source, snapshot } = active;
-        const motion = source === "pointer" ? this.#motion() : null;
+        const { el, mode, snapshot } = active;
+        const motion = this.#motion();
         const before = motion ? el.getBoundingClientRect() : null;
 
         if (!commit) {
@@ -1913,15 +1839,11 @@ export class GridBoard extends HTMLElement {
         this.#placeholder?.remove();
         this.#placeholder = null;
 
-        if (source === "pick") {
-            this.#announce(commit ? "dropped" : "cancelled", node);
-        }
-
-        this.#emit(source === "pick" ? "drop" : `${mode}end`, {
+        this.#emit(`${mode}end`, {
             item: el,
             cancelled: !commit,
         });
-        this.#still = source === "pointer" ? el : null;
+        this.#still = el;
         this.#commit(this.#engine.changedSince(snapshot));
         this.#still = null;
 
@@ -1929,20 +1851,11 @@ export class GridBoard extends HTMLElement {
         if (motion && before) {
             this.#slide(el, before, motion);
         }
-
-        if (
-            source === "pick" &&
-            refocus &&
-            el.isConnected &&
-            document.activeElement !== el
-        ) {
-            el.focus();
-        }
     }
 
     /**
      * Announces an item position or size in the live region.
-     * @param {"pickedUp"|"moved"|"resized"|"dropped"|"cancelled"} key
+     * @param {"moved"|"resized"} key
      * @param {ItemNode} node
      * @returns {void}
      */

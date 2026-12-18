@@ -14,10 +14,6 @@ export type ActiveState = {
     node: ItemNode;
     mode: "move" | "resize";
     /**
-     * `pick` covers the keyboard and single pointer clicks.
-     */
-    source: "pointer" | "pick";
-    /**
      * Layout at the start, used to cancel and to compute pointer targets.
      */
     snapshot: GridSnapshot;
@@ -45,7 +41,6 @@ export type PendingPress = {
  * @property {HTMLElement} el
  * @property {ItemNode} node
  * @property {"move"|"resize"} mode
- * @property {"pointer"|"pick"} source `pick` covers the keyboard and single pointer clicks.
  * @property {GridSnapshot} snapshot Layout at the start, used to cancel and to compute pointer targets.
  */
 /**
@@ -56,14 +51,12 @@ export type PendingPress = {
  * @property {HTMLElement} el
  */
 export declare const TAG = "grid-board";
-export type Control = {
+export type Action = {
     type: "move" | "resize";
     /**
      * Cells in x and y. Move steps are visual, so x flips in right to left layouts.
      */
     step: [number, number];
-    icon: string;
-    label: "moveLeft" | "moveUp" | "moveDown" | "moveRight" | "narrower" | "wider" | "shorter" | "taller";
 };
 /**
  * Accessible dashboard grid. Lays out `[data-grid-item]` children on a CSS grid
@@ -76,8 +69,6 @@ export type Control = {
  * @fires CustomEvent#grid:moveend
  * @fires CustomEvent#grid:resizestart
  * @fires CustomEvent#grid:resizeend
- * @fires CustomEvent#grid:pickup
- * @fires CustomEvent#grid:drop
  */
 export declare class GridBoard extends HTMLElement {
     #private;
@@ -176,13 +167,7 @@ export declare class GridBoard extends HTMLElement {
         id: string;
     }>): void;
     /**
-     * Picks an item up as if it was activated, and focuses it.
-     * @param {HTMLElement} el
-     * @returns {boolean} whether the item was picked up
-     */
-    startMove(el: HTMLElement): boolean;
-    /**
-     * Cancels an active move or resize and restores the layout from before it started.
+     * Cancels an active pointer drag and restores the layout from before it started.
      * @returns {void}
      */
     cancel(): void;

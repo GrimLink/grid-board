@@ -54,6 +54,49 @@ function item(page, id) {
 }
 
 /**
+ * Adds item "e" at column 1, row 4 with every action button.
+ * @param {import("@playwright/test").Page} page
+ * @param {Record<string, string>} [data] extra data attributes
+ * @returns {Promise<void>}
+ */
+async function addActionItem(page, data = {}) {
+    await page.locator("grid-board").evaluate((el, extra) => {
+        const added = document.createElement("section");
+        const actions = [
+            "left",
+            "up",
+            "down",
+            "right",
+            "narrower",
+            "wider",
+            "shorter",
+            "taller",
+        ];
+
+        added.innerHTML = `<h2>Echo</h2>${actions
+            .map(
+                (action) =>
+                    `<button type="button" id="e-${action}" data-grid-action="${action}">${action}</button>`,
+            )
+            .join("")}${["1", "3x2"]
+            .map(
+                (size) =>
+                    `<button type="button" id="e-size-${size}" data-grid-size="${size}">${size}</button>`,
+            )
+            .join("")}`;
+        Object.assign(added.dataset, {
+            gridItem: "e",
+            x: "0",
+            y: "3",
+            ...extra,
+        });
+        /** @type {import("../../src/element.js").GridBoard} */ (el).addItem(
+            added,
+        );
+    }, data);
+}
+
+/**
  * Presses the mouse inside an item, clear of its resize edges, and drags it by an offset.
  * @param {import("@playwright/test").Page} page
  * @param {string} id
@@ -203,6 +246,41 @@ test.describe("view mode", () => {
         expect(events).toContain("removed");
     });
 
+    test("an added item reaches mutation observers as inserted, not moved", async ({
+        page,
+    }) => {
+        const result = await page.evaluate(async () => {
+            const grid =
+                /** @type {import("../../src/element.js").GridBoard} */ (
+                    document.querySelector("grid-board")
+                );
+            const el = document.createElement("section");
+            /** @type {MutationRecord[][]} */
+            const batches = [];
+            const observer = new MutationObserver((records) =>
+                batches.push(records),
+            );
+
+            observer.observe(grid, { childList: true });
+            el.dataset.gridItem = "e";
+            el.dataset.x = "0";
+            el.dataset.y = "0";
+            grid.addItem(el);
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            observer.disconnect();
+
+            const first = batches[0];
+
+            return {
+                added: first.some((r) => [...r.addedNodes].includes(el)),
+                removed: first.some((r) => [...r.removedNodes].includes(el)),
+            };
+        });
+
+        expect(result).toEqual({ added: true, removed: false });
+        expect((await domOrder(page))[0]).toBe("e");
+    });
+
     test("an innerHTML reset recreates the live region", async ({ page }) => {
         await page.evaluate(() => {
             const grid = /** @type {HTMLElement} */ (
@@ -322,9 +400,7 @@ test.describe("edit mode", () => {
         await expect(item(page, "b")).toBeFocused();
     });
 
-    test("arrow keys move and Shift resizes without picking up", async ({
-        page,
-    }) => {
+    test("arrow keys move and Shift resizes", async ({ page }) => {
         await item(page, "c").focus();
         await page.keyboard.press("ArrowRight");
 
@@ -346,60 +422,6 @@ test.describe("edit mode", () => {
         expect(await domOrder(page)).toEqual(await readingOrder(page));
     });
 
-    test("pick up, move, resize and drop", async ({ page }) => {
-        await item(page, "c").focus();
-        await page.keyboard.press("Space");
-
-        await expect(item(page, "c")).toHaveAttribute(
-            "data-grid-active",
-            "move",
-        );
-        await expect(page.locator(status)).toHaveText(
-            "Charlie card picked up at row 2, column 3.",
-        );
-        expect(
-            await item(page, "a").evaluate(
-                (el) => /** @type {HTMLElement} */ (el).inert,
-            ),
-        ).toBe(true);
-
-        await page.keyboard.press("ArrowRight");
-        await page.keyboard.press("Shift+ArrowDown");
-        await page.keyboard.press("ArrowUp");
-        expect(await rect(page, "c")).toBe("3,0,1,2");
-
-        await page.keyboard.press("Enter");
-        await expect(page.locator(status)).toHaveText(
-            "Charlie card dropped at row 1, column 4.",
-        );
-        await expect(item(page, "c")).not.toHaveAttribute("data-grid-active");
-        await expect(item(page, "c")).toBeFocused();
-        expect(
-            await item(page, "a").evaluate(
-                (el) => /** @type {HTMLElement} */ (el).inert,
-            ),
-        ).toBe(false);
-        expect(await domOrder(page)).toEqual(await readingOrder(page));
-        expect(await eventTypes(page)).toEqual(["pickup", "drop", "change"]);
-    });
-
-    test("Escape cancels a pick up and restores the layout", async ({
-        page,
-    }) => {
-        await item(page, "c").focus();
-        await page.keyboard.press("Enter");
-        await page.keyboard.press("ArrowLeft");
-        await page.keyboard.press("ArrowLeft");
-        await page.keyboard.press("Escape");
-
-        expect(await rect(page, "c")).toBe("2,1,1,1");
-        expect(await rect(page, "a")).toBe("0,0,2,2");
-        await expect(page.locator(status)).toHaveText(
-            "Move cancelled. Charlie card is back at row 2, column 3.",
-        );
-        await expect(item(page, "c")).toBeFocused();
-    });
-
     test("Home, End, Page Up and Page Down move to the edges", async ({
         page,
     }) => {
@@ -414,47 +436,25 @@ test.describe("edit mode", () => {
         expect(await rect(page, "c")).toBe("3,0,1,1");
     });
 
-    test("tabbing away drops in place", async ({ page }) => {
-        await item(page, "a").focus();
-        await page.keyboard.press("Space");
-        await page.keyboard.press("ArrowRight");
-        await page.keyboard.press("Tab");
-        await expect(page.locator("#alpha-keep")).toBeFocused();
-        await expect(page.locator("grid-board")).toHaveAttribute(
-            "data-grid-busy",
-            "pick",
-        );
-
-        // The resize toolbar belongs to the picked up item, past it focus leaves
-        for (let step = 0; step < 9; step++) {
-            await page.keyboard.press("Tab");
-        }
-
-        await expect(page.locator("grid-board")).not.toHaveAttribute(
-            "data-grid-busy",
-        );
-        expect(await rect(page, "a")).toBe("1,0,2,2");
-        expect(await page.evaluate(() => window.events.at(-2))).toMatchObject({
-            type: "drop",
-            cancelled: false,
-        });
-    });
-
-    test("Enter and Escape for the grid never reach a window listener", async ({
+    test("Enter, Space and Escape on an item are left to the page", async ({
         page,
     }) => {
         await item(page, "b").focus();
-        await page.keyboard.press("Enter");
         await page.keyboard.press("ArrowDown");
-        await page.keyboard.press("Escape");
         await page.keyboard.press("Enter");
-        await page.keyboard.press("Enter");
-
-        expect(await page.evaluate(() => window.leaked)).toEqual([]);
-
-        // Without a pick up Escape is not the grid's, the page may use it
+        await page.keyboard.press("Space");
         await page.keyboard.press("Escape");
-        expect(await page.evaluate(() => window.leaked)).toEqual(["Escape"]);
+
+        expect(await rect(page, "b")).toBe("2,1,2,1");
+        await expect(item(page, "b")).not.toHaveAttribute("data-grid-active");
+        await expect(page.locator("grid-board")).not.toHaveAttribute(
+            "data-grid-busy",
+        );
+        expect(await page.evaluate(() => window.leaked)).toEqual([
+            "Enter",
+            "Escape",
+        ]);
+        expect(await eventTypes(page)).toEqual(["change"]);
     });
 
     test("keys on kept controls inside an item are left alone", async ({
@@ -503,9 +503,7 @@ test.describe("edit mode", () => {
         });
     });
 
-    test("pressing a kept control does not drag or pick up", async ({
-        page,
-    }) => {
+    test("pressing a kept control does not drag", async ({ page }) => {
         const box = await page.locator("#alpha-keep").boundingBox();
         const x = (box?.x ?? 0) + 5;
         const y = (box?.y ?? 0) + 5;
@@ -584,123 +582,100 @@ test.describe("edit mode", () => {
         expect(edges).toEqual(["e", "se"]);
     });
 
-    test("click picks up and shows the toolbar, a click elsewhere drops without moving", async ({
-        page,
-    }) => {
+    test("a click on an item does not start a move", async ({ page }) => {
         await item(page, "c").click();
-        await expect(item(page, "c")).toHaveAttribute(
-            "data-grid-active",
-            "move",
-        );
 
-        const toolbar = page.locator("grid-board > [data-grid-controls]");
-
-        await expect(toolbar).toBeVisible();
-        await expect(toolbar).toHaveAttribute(
-            "aria-label",
-            "Move or resize Charlie card",
-        );
-        await expect(toolbar.locator("button:visible")).toHaveCount(8);
-
-        const grid = await page.locator("grid-board").boundingBox();
-
-        // An empty cell, column 4 row 2
-        await page.mouse.click((grid?.x ?? 0) + 720, (grid?.y ?? 0) + 150);
-
-        expect(await rect(page, "c")).toBe("2,1,1,1");
         await expect(item(page, "c")).not.toHaveAttribute("data-grid-active");
-        await expect(toolbar).toBeHidden();
-        expect(await eventTypes(page)).toEqual(["pickup", "drop"]);
+        expect(await eventTypes(page)).toEqual([]);
     });
 
-    test("toolbar arrows move the picked up item", async ({ page }) => {
-        await item(page, "c").click();
-        await page.locator('[data-grid-control="right"]').click();
+    test("action buttons move and resize", async ({ page }) => {
+        await addActionItem(page);
+        await page.locator("#e-right").focus();
+        await page.keyboard.press("Enter");
 
-        expect(await rect(page, "c")).toBe("3,1,1,1");
+        expect(await rect(page, "e")).toBe("1,3,1,1");
         await expect(page.locator(status)).toHaveText(
-            "Charlie card moved to row 2, column 4.",
+            "Echo moved to row 4, column 2.",
         );
-        await expect(page.locator("grid-board")).toHaveAttribute(
-            "data-grid-busy",
-            "pick",
-        );
-
-        await item(page, "c").click({ position: { x: 60, y: 40 } });
-        expect(await eventTypes(page)).toEqual(["pickup", "drop", "change"]);
-    });
-
-    test("toolbar hides the buttons an item does not allow", async ({
-        page,
-    }) => {
-        await page.locator("grid-board").evaluate((el) => {
-            const added = document.createElement("section");
-
-            added.innerHTML = "<h2>Echo</h2>";
-            Object.assign(added.dataset, { gridItem: "e", noResize: "" });
-            /** @type {import("../../src/element.js").GridBoard} */ (
-                el
-            ).addItem(added);
-        });
-        await item(page, "e").click();
-
-        await expect(
-            page.locator("grid-board > [data-grid-controls] button:visible"),
-        ).toHaveCount(4);
-        await expect(page.locator('[data-grid-control="wider"]')).toBeHidden();
-    });
-
-    test("the toolbar resizes, a second click on the item drops", async ({
-        page,
-    }) => {
-        await item(page, "c").click();
-        await page.locator('[data-grid-control="wider"]').click();
-        await expect(page.locator(status)).toHaveText(
-            "Charlie card resized to 2 columns by 1 rows.",
-        );
-        await page.locator('[data-grid-control="taller"]').click();
-        expect(await rect(page, "c")).toBe("2,1,2,2");
-        await expect(page.locator("grid-board")).toHaveAttribute(
-            "data-grid-busy",
-            "pick",
-        );
-
-        await item(page, "c").click({ position: { x: 60, y: 40 } });
+        await expect(page.locator("#e-right")).toBeFocused();
         await expect(page.locator("grid-board")).not.toHaveAttribute(
             "data-grid-busy",
         );
-        expect(await rect(page, "c")).toBe("2,1,2,2");
-    });
 
-    test("the toolbar is not clipped on a one row item", async ({ page }) => {
-        await item(page, "c").click();
-
-        const toolbar = await page
-            .locator("grid-board > [data-grid-controls]")
-            .boundingBox();
-        const card = await item(page, "c").boundingBox();
-
-        expect(toolbar?.height).toBeGreaterThanOrEqual(24);
-        expect((toolbar?.y ?? 0) + (toolbar?.height ?? 0)).toBeGreaterThan(
-            (card?.y ?? 0) + (card?.height ?? 0),
+        await page.locator("#e-wider").click();
+        expect(await rect(page, "e")).toBe("1,3,2,1");
+        await expect(page.locator(status)).toHaveText(
+            "Echo resized to 2 columns by 1 rows.",
         );
-        for (const button of await page.locator("[data-grid-control]").all()) {
-            const box = await button.boundingBox();
 
-            expect(box?.width).toBeGreaterThanOrEqual(24);
-            expect(box?.height).toBeGreaterThanOrEqual(24);
-        }
+        await page.locator("#e-size-3x2").click();
+        expect(await rect(page, "e")).toBe("1,3,3,2");
+        await expect(page.locator("#e-size-3x2")).toHaveAttribute(
+            "aria-pressed",
+            "true",
+        );
+        await expect(page.locator("#e-size-1")).toHaveAttribute(
+            "aria-pressed",
+            "false",
+        );
+        expect(await eventTypes(page)).toEqual([
+            "added",
+            "change",
+            "change",
+            "change",
+        ]);
     });
 
-    test("Escape cancels click mode even when focus is on the toolbar", async ({
+    test("action buttons that cannot act are aria-disabled and do nothing", async ({
         page,
     }) => {
-        await item(page, "c").click();
-        await page.locator('[data-grid-control="wider"]').click();
-        await page.keyboard.press("Escape");
+        await addActionItem(page, { noResize: "" });
 
-        expect(await rect(page, "c")).toBe("2,1,1,1");
-        expect(await page.evaluate(() => window.leaked)).toEqual([]);
+        await expect(page.locator("#e-left")).toHaveAttribute(
+            "aria-disabled",
+            "true",
+        );
+        await expect(page.locator("#e-up")).not.toHaveAttribute(
+            "aria-disabled",
+        );
+        await expect(page.locator("#e-wider")).toHaveAttribute(
+            "aria-disabled",
+            "true",
+        );
+        await expect(page.locator("#e-size-1")).not.toHaveAttribute(
+            "aria-disabled",
+        );
+
+        await page.locator("#e-left").focus();
+        await page.keyboard.press("Enter");
+        await page.locator("#e-wider").focus();
+        await page.keyboard.press("Enter");
+
+        expect(await rect(page, "e")).toBe("0,3,1,1");
+        await expect(page.locator("#e-wider")).toBeFocused();
+    });
+
+    test("action buttons stay interactive while the content is inert", async ({
+        page,
+    }) => {
+        await addActionItem(page);
+
+        expect(
+            await page
+                .locator("#e-right")
+                .evaluate((el) => !!el.closest("[inert]")),
+        ).toBe(false);
+    });
+
+    test("action buttons do nothing outside edit mode", async ({ page }) => {
+        await addActionItem(page);
+        await page
+            .locator("grid-board")
+            .evaluate((el) => el.removeAttribute("editing"));
+        await page.locator("#e-right").click();
+
+        expect(await rect(page, "e")).toBe("0,3,1,1");
     });
 
     test("labels are translatable", async ({ page }) => {
@@ -709,7 +684,7 @@ test.describe("edit mode", () => {
                 "labels",
                 JSON.stringify({
                     roledescription: "verplaatsbaar item",
-                    pickedUp: "%1 opgepakt.",
+                    moved: "%1 verplaatst.",
                 }),
             ),
         );
@@ -718,8 +693,8 @@ test.describe("edit mode", () => {
             "verplaatsbaar item",
         );
         await item(page, "a").focus();
-        await page.keyboard.press("Space");
-        await expect(page.locator(status)).toHaveText("Alpha opgepakt.");
+        await page.keyboard.press("ArrowRight");
+        await expect(page.locator(status)).toHaveText("Alpha verplaatst.");
     });
 
     test("right to left arrows and pointer drags follow the visual direction", async ({
@@ -841,14 +816,26 @@ test.describe("free placement", () => {
         expect(await rect(page, "d")).toBe("0,3,4,1");
     });
 
-    test("toolbar and keyboard arrows push like a drag", async ({ page }) => {
-        await item(page, "a").click();
-        await page.locator('[data-grid-control="down"]').click();
+    test("action buttons and keyboard arrows push like a drag", async ({
+        page,
+    }) => {
+        await item(page, "a").evaluate((el) =>
+            el.insertAdjacentHTML(
+                "beforeend",
+                '<button type="button" id="a-down" data-grid-action="down">Down</button>',
+            ),
+        );
+        await page.locator("#a-down").click();
 
         expect(await rect(page, "a")).toBe("0,1,2,2");
         expect(await rect(page, "d")).toBe("0,3,4,1");
 
-        await page.keyboard.press("Escape");
+        await page.locator("grid-board").evaluate((el) =>
+            /** @type {import("../../src/element.js").GridBoard} */ (el).load([
+                { id: "a", x: 0, y: 0 },
+                { id: "d", x: 0, y: 2 },
+            ]),
+        );
         await item(page, "a").focus();
         await page.keyboard.press("ArrowDown");
 
