@@ -1,5 +1,10 @@
 # Grid Board
 
+[![NPM version](https://img.shields.io/npm/v/@grimlink/grid-board)](https://www.npmjs.com/package/@grimlink/grid-board)
+[![NPM Downloads](https://img.shields.io/npm/dt/%40grimlink%2Fgrid-board)](https://www.npmjs.com/package/@grimlink/grid-board)
+[![CI](https://img.shields.io/github/actions/workflow/status/GrimLink/grid-board/ci.yml?branch=main&label=CI)](https://github.com/GrimLink/grid-board/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/GrimLink/grid-board?color=%23234)](https://github.com/GrimLink/grid-board/blob/main/LICENSE)
+
 An accessible, framework free custom element for draggable and resizable dashboard grids.
 
 Most dashboard grid libraries are not accessible, including the popular [GridStack](https://gridstackjs.com). Moving and resizing only work with a mouse or touch drag. Layout changes are not announced to screen reader users. There is no single pointer alternative to dragging. Items are placed with absolute positioning, so the DOM order drifts out of sync with the visual order and the layout fights your own CSS.
@@ -27,10 +32,10 @@ For plain script tags, the IIFE build defines the element and exposes a `GridBoa
 ```html
 <link
     rel="stylesheet"
-    href="https://cdn.jsdelivr.net/npm/@grimlink/grid-board/dist/grid-board.min.css"
+    href="https://cdn.jsdelivr.net/npm/@grimlink/grid-board@1/dist/grid-board.min.css"
 >
 <script
-    src="https://cdn.jsdelivr.net/npm/@grimlink/grid-board/dist/grid-board.iife.min.js"
+    src="https://cdn.jsdelivr.net/npm/@grimlink/grid-board@1/dist/grid-board.iife.min.js"
 ></script>
 ```
 
@@ -75,4 +80,4 @@ Evergreen browsers. Requires CSS grid, `inert` and `:where()`.
 
 ## License
 
-MIT, copyright grimlink.
+MIT, copyright Sean van Zuidam.

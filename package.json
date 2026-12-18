@@ -1,6 +1,6 @@
 {
   "name": "@grimlink/grid-board",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Accessible, framework free dashboard grid as a custom element. Drag, resize, keyboard and single pointer support, laid out with CSS grid.",
   "keywords": [
     "grid",
@@ -19,7 +19,7 @@
     "url": "git+https://github.com/grimlink/grid-board.git"
   },
   "license": "MIT",
-  "author": "grimlink",
+  "author": "Sean van Zuidam",
   "type": "module",
   "main": "./dist/grid-board.js",
   "module": "./dist/grid-board.js",

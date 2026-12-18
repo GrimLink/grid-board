@@ -2,11 +2,12 @@
 
 ## Supported Versions
 
-Only the latest minor version of Grid Board receives security updates.
+Only the latest major version of Grid Board receives security updates.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
+| 1.x     | :white_check_mark: |
+| < 1.0   | :x:                |
 
 ## Reporting a Vulnerability
 
