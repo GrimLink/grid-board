@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 1.1.1 - 2026-12-21
+
 ### Fixed
 
 - A grid connected while hidden, such as inside an element with `display: none`, ignored `stack-below` and never stacked. The width is now read once the grid shows
