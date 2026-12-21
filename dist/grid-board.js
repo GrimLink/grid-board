@@ -876,7 +876,7 @@ var GridBoard = class extends HTMLElement {
   #listening = false;
   /** @type {MutationObserver} */
   #mutations = new MutationObserver((records) => this.#onMutation(records));
-  /** @type {number} The `stack-below` width in CSS pixels, 0 when unset or invalid. */
+  /** @type {number|null} The `stack-below` width in CSS pixels, 0 when unset or invalid, null until a hidden grid shows. */
   #stackWidth = 0;
   /** @type {boolean} */
   #stacked = false;
@@ -1603,6 +1603,10 @@ var GridBoard = class extends HTMLElement {
     const value = this.getAttribute("stack-below")?.trim();
     this.#stackWidth = 0;
     if (value && this.isConnected) {
+      if (!this.getClientRects().length) {
+        this.#stackWidth = null;
+        return;
+      }
       const probe = document.createElement("div");
       probe.style.setProperty("position", "absolute");
       probe.style.setProperty("visibility", "hidden");
@@ -1624,6 +1628,12 @@ var GridBoard = class extends HTMLElement {
   #checkStacked() {
     const style = getComputedStyle(this);
     const width = this.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    if (this.#stackWidth === null) {
+      if (width > 0) {
+        this.#readStackWidth();
+      }
+      return;
+    }
     const stacked = width > 0 && width < this.#stackWidth;
     if (stacked === this.#stacked) {
       return;
