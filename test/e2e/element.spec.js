@@ -299,6 +299,10 @@ test.describe("view mode", () => {
         page,
     }) => {
         await page.setViewportSize({ width: 320, height: 800 });
+        await expect(page.locator("grid-board")).toHaveAttribute(
+            "data-grid-stacked",
+            "",
+        );
 
         const boxes = await page
             .locator("grid-board > [data-grid-item]")
@@ -321,21 +325,71 @@ test.describe("view mode", () => {
         ).toBe(true);
     });
 
-    test("at 320 pixels wide in edit mode there is no horizontal scroll", async ({
+    test("--grid-stack-columns keeps narrow items side by side", async ({
         page,
     }) => {
         await page.setViewportSize({ width: 320, height: 800 });
         await page
             .locator("grid-board")
-            .evaluate((el) => el.setAttribute("editing", ""));
+            .evaluate((el) =>
+                el.style.setProperty("--grid-stack-columns", "2"),
+            );
 
+        const grid = await page.locator("grid-board").boundingBox();
+        const a = await page.locator('[data-grid-item="a"]').boundingBox();
+        const c = await page.locator('[data-grid-item="c"]').boundingBox();
+
+        expect(a?.width).toBeCloseTo(grid?.width ?? 0, 0);
+        expect(c?.width).toBeLessThan((grid?.width ?? 0) / 2);
+        expect(c?.x).toBeCloseTo(grid?.x ?? 0, 0);
+    });
+
+    test("edit mode cannot be turned on while stacked", async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 800 });
+        const grid = page.locator("grid-board");
+
+        await expect(grid).toHaveAttribute("data-grid-stacked", "");
+        await grid.evaluate((el) => {
+            el.editing = true;
+        });
+
+        await expect(grid).not.toHaveAttribute("editing");
         expect(
-            await page.evaluate(
-                () =>
-                    document.documentElement.scrollWidth <=
-                    document.documentElement.clientWidth,
+            await grid.evaluate(
+                (/** @type {any} */ el) => el.stacked && !el.editing,
             ),
         ).toBe(true);
+        await expect(page.locator("[data-grid-cells]")).toHaveCount(0);
+    });
+
+    test("narrowing below stack-below ends edit mode and says so", async ({
+        page,
+    }) => {
+        const grid = page.locator("grid-board");
+
+        await grid.evaluate((el) => {
+            window.stackEvents = [];
+            el.addEventListener("grid:stackchange", (event) =>
+                window.stackEvents.push(
+                    /** @type {CustomEvent} */ (event).detail,
+                ),
+            );
+            el.setAttribute("editing", "");
+        });
+        await expect(grid).not.toHaveAttribute("data-grid-stacked");
+
+        await page.setViewportSize({ width: 320, height: 800 });
+        await expect(grid).not.toHaveAttribute("editing");
+        await expect(grid).toHaveAttribute("data-grid-stacked", "");
+
+        await page.setViewportSize({ width: 900, height: 800 });
+        await expect(grid).not.toHaveAttribute("data-grid-stacked");
+        await expect(grid).not.toHaveAttribute("editing");
+
+        expect(await page.evaluate(() => window.stackEvents)).toEqual([
+            { stacked: true, endedEditing: true },
+            { stacked: false, endedEditing: false },
+        ]);
     });
 });
 
@@ -899,105 +953,5 @@ test.describe("autoscroll", () => {
         await page.waitForTimeout(200);
 
         expect(await page.evaluate(() => scrollY)).toBe(0);
-    });
-});
-
-test.describe("editing below stack-below", () => {
-    test.beforeEach(async ({ page }) => {
-        await page.setViewportSize({ width: 400, height: 800 });
-        await page
-            .locator("grid-board")
-            .evaluate((el) => el.setAttribute("stack-below", "820px"));
-    });
-
-    /**
-     * @param {import("@playwright/test").Page} page
-     * @returns {Promise<number>}
-     */
-    const zoom = (page) =>
-        page
-            .locator("grid-board")
-            .evaluate((el) => Number(getComputedStyle(el).zoom));
-
-    /**
-     * @param {import("@playwright/test").Page} page
-     * @returns {Promise<void>}
-     */
-    const edit = (page) =>
-        page
-            .locator("grid-board")
-            .evaluate((el) => el.setAttribute("editing", ""));
-
-    test("view mode is not zoomed", async ({ page }) => {
-        expect(await zoom(page)).toBe(1);
-    });
-
-    test("edit mode lays out at the wide width and zooms it to fit", async ({
-        page,
-    }) => {
-        await edit(page);
-
-        await expect.poll(() => zoom(page)).toBeLessThan(0.5);
-        const grid = await page.locator("grid-board").boundingBox();
-        const a = await page.locator('[data-grid-item="a"]').boundingBox();
-        const b = await page.locator('[data-grid-item="b"]').boundingBox();
-
-        expect(b?.x).toBeGreaterThan((a?.x ?? 0) + (a?.width ?? 0));
-        expect(a?.width).toBeCloseTo((grid?.width ?? 0) / 2, -1);
-        expect(
-            await page.evaluate(
-                () =>
-                    document.documentElement.scrollWidth <=
-                    document.documentElement.clientWidth,
-            ),
-        ).toBe(true);
-    });
-
-    test("resize grips keep their full size", async ({ page }) => {
-        await edit(page);
-        await expect.poll(() => zoom(page)).toBeLessThan(0.5);
-
-        const grip = await page
-            .locator('[data-grid-item="a"] [data-grid-edge="se"]')
-            .boundingBox();
-
-        expect(grip?.width).toBeCloseTo(24, 0);
-    });
-
-    test("a drag snaps to the zoomed cells", async ({ page }) => {
-        await edit(page);
-        await expect.poll(() => zoom(page)).toBeLessThan(0.5);
-
-        const a = await page.locator('[data-grid-item="a"]').boundingBox();
-        const b = await page.locator('[data-grid-item="b"]').boundingBox();
-
-        // The zoomed item is short, so press its middle rather than the resize strip at its bottom
-        const x = (b?.x ?? 0) + (b?.width ?? 0) / 2;
-        const y = (b?.y ?? 0) + (b?.height ?? 0) / 2;
-
-        await page.mouse.move(x, y);
-        await page.mouse.down();
-        await page.mouse.move(x + (a?.x ?? 0) - (b?.x ?? 0), y, { steps: 10 });
-        await page.mouse.up();
-
-        expect(await rect(page, "b")).toBe("0,0,2,1");
-    });
-
-    test("leaving edit mode or widening the screen removes the zoom", async ({
-        page,
-    }) => {
-        await edit(page);
-        await expect.poll(() => zoom(page)).toBeLessThan(0.5);
-
-        await page.setViewportSize({ width: 900, height: 800 });
-        await expect.poll(() => zoom(page)).toBe(1);
-
-        await page.setViewportSize({ width: 400, height: 800 });
-        await expect.poll(() => zoom(page)).toBeLessThan(0.5);
-
-        await page
-            .locator("grid-board")
-            .evaluate((el) => el.removeAttribute("editing"));
-        await expect.poll(() => zoom(page)).toBe(1);
     });
 });

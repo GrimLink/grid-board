@@ -665,19 +665,17 @@ var SCROLL_SPEED = 16;
 function measure(grid, columns) {
   const style = getComputedStyle(grid);
   const rect = grid.getBoundingClientRect();
-  const scale = grid.offsetWidth ? rect.width / grid.offsetWidth : 1;
   const rtl = style.direction === "rtl";
-  const contentLeft = rect.left + (grid.clientLeft + parseFloat(style.paddingLeft)) * scale;
-  const width = (grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) * scale;
-  const columnGap = (parseFloat(style.columnGap) || 0) * scale;
-  const rowGap = (parseFloat(style.rowGap) || 0) * scale;
-  const firstRow = (parseFloat(style.gridTemplateRows) || parseFloat(style.gridAutoRows) || 0) * scale;
+  const contentLeft = rect.left + grid.clientLeft + parseFloat(style.paddingLeft);
+  const width = grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const columnGap = parseFloat(style.columnGap) || 0;
+  const rowGap = parseFloat(style.rowGap) || 0;
+  const firstRow = parseFloat(style.gridTemplateRows) || parseFloat(style.gridAutoRows) || 0;
   return {
     left: rtl ? contentLeft + width : contentLeft,
-    top: rect.top + (grid.clientTop + parseFloat(style.paddingTop)) * scale,
+    top: rect.top + grid.clientTop + parseFloat(style.paddingTop),
     colStep: (width - columnGap * (columns - 1)) / columns + columnGap,
     rowStep: firstRow + rowGap,
-    scale,
     rtl
   };
 }
@@ -816,28 +814,6 @@ function parseSize(value) {
     h: Number.isInteger(h) ? h : null
   };
 }
-var stackSheets = /* @__PURE__ */ new WeakMap();
-function addStackRule(root, value) {
-  if (!(root instanceof Document || root instanceof ShadowRoot)) {
-    return;
-  }
-  if (!/^\d+(\.\d+)?(px|rem|em|ch)$/.test(value)) {
-    console.warn(`Invalid stack-below length "${value}"`);
-    return;
-  }
-  let entry = stackSheets.get(root);
-  if (!entry) {
-    entry = { sheet: new CSSStyleSheet(), values: /* @__PURE__ */ new Set() };
-    root.adoptedStyleSheets = [...root.adoptedStyleSheets, entry.sheet];
-    stackSheets.set(root, entry);
-  }
-  if (!entry.values.has(value)) {
-    entry.values.add(value);
-    entry.sheet.insertRule(
-      `@container (inline-size < ${value}) { :where(${TAG}[stack-below="${value}"]:not([editing])) > :where([data-grid-item]) { grid-column: 1 / -1; grid-row: auto / span var(--h, 1); } }`
-    );
-  }
-}
 var GridBoard = class extends HTMLElement {
   static observedAttributes = [
     "columns",
@@ -902,13 +878,15 @@ var GridBoard = class extends HTMLElement {
   #mutations = new MutationObserver((records) => this.#onMutation(records));
   /** @type {number} The `stack-below` width in CSS pixels, 0 when unset or invalid. */
   #stackWidth = 0;
+  /** @type {boolean} */
+  #stacked = false;
   /** @type {number} */
-  #zoomFrame = 0;
-  // Zooming resizes the grid again, so refit a frame later to avoid a resize observer loop error
+  #stackFrame = 0;
+  // Ending edit mode changes the grid height, so check a frame later to avoid a resize observer loop error
   /** @type {ResizeObserver} */
   #resizes = new ResizeObserver(() => {
-    cancelAnimationFrame(this.#zoomFrame);
-    this.#zoomFrame = requestAnimationFrame(() => this.#fitZoom());
+    cancelAnimationFrame(this.#stackFrame);
+    this.#stackFrame = requestAnimationFrame(() => this.#checkStacked());
   });
   connectedCallback() {
     if (!this.#listening) {
@@ -919,14 +897,14 @@ var GridBoard = class extends HTMLElement {
     }
     this.#mutations.observe(this, { childList: true });
     this.#resizes.observe(this);
-    this.#addStackRule();
+    this.#readStackWidth();
     this.#adopt([...this.children], { silent: true });
     this.#render();
   }
   disconnectedCallback() {
     this.#mutations.disconnect();
     this.#resizes.disconnect();
-    cancelAnimationFrame(this.#zoomFrame);
+    cancelAnimationFrame(this.#stackFrame);
     this.#endPointer();
     this.#finish(false);
   }
@@ -951,14 +929,18 @@ var GridBoard = class extends HTMLElement {
         this.#render();
         break;
       case "editing":
-        this.#setEditing(flag(this, "editing"));
+        if (this.#stacked && flag(this, "editing")) {
+          this.removeAttribute("editing");
+        } else {
+          this.#setEditing(flag(this, "editing"));
+        }
         break;
       case "labels":
         this.#labels = parseLabels(value);
         this.#refreshLabels();
         break;
       case "stack-below":
-        this.#addStackRule();
+        this.#readStackWidth();
         break;
       default:
         this.#render();
@@ -978,6 +960,14 @@ var GridBoard = class extends HTMLElement {
    */
   get items() {
     return this.#engine.sorted().map((node) => node.el).filter((el) => el !== void 0);
+  }
+  /**
+   * Whether the grid is narrower than its `stack-below` width. Edit mode is off
+   * while stacked, and setting `editing` does nothing.
+   * @type {boolean}
+   */
+  get stacked() {
+    return this.#stacked;
   }
   /** @type {boolean} */
   get editing() {
@@ -1447,7 +1437,7 @@ var GridBoard = class extends HTMLElement {
   /**
    * Slides an element from its previous box to its current one (FLIP).
    * A running slide is replaced, starting from where the element is on screen.
-   * @param {HTMLElement} el
+   * @param {Element} el
    * @param {DOMRect} before
    * @param {{duration: number, easing: string}} motion
    * @returns {void}
@@ -1457,17 +1447,13 @@ var GridBoard = class extends HTMLElement {
     const after = el.getBoundingClientRect();
     const dx = before.left - after.left;
     const dy = before.top - after.top;
-    const scale = el.offsetWidth ? after.width / el.offsetWidth : 1;
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
       return;
     }
     this.#animations.set(
       el,
       el.animate(
-        [
-          { translate: `${dx / scale}px ${dy / scale}px` },
-          { translate: "0px 0px" }
-        ],
+        [{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }],
         motion
       )
     );
@@ -1608,35 +1594,15 @@ var GridBoard = class extends HTMLElement {
     }
     this.#refreshLabels();
     this.#render();
-    this.#fitZoom();
   }
   /**
-   * While editing a grid narrower than its `stack-below` width, lays it out at
-   * that width and zooms it down to fit, so items keep their wide screen shape.
-   * Sets `--grid-zoom` for controls that should keep their full size.
+   * Resolves the `stack-below` length to CSS pixels, so it may use any unit.
    * @returns {void}
    */
-  #fitZoom() {
-    const width = this.#editing ? this.#stackWidth : 0;
-    this.style.removeProperty("zoom");
-    this.style.removeProperty("--grid-zoom");
-    const available = width ? this.offsetWidth : 0;
-    const zoom = available && available < width ? available / width : 1;
-    if (zoom < 1) {
-      this.style.setProperty("zoom", String(zoom));
-      this.style.setProperty("--grid-zoom", String(zoom));
-    }
-  }
-  /**
-   * Makes sure the container query for the `stack-below` width exists, and
-   * resolves that width to CSS pixels for the zoom while editing.
-   * @returns {void}
-   */
-  #addStackRule() {
+  #readStackWidth() {
     const value = this.getAttribute("stack-below")?.trim();
     this.#stackWidth = 0;
     if (value && this.isConnected) {
-      addStackRule(this.getRootNode(), value);
       const probe = document.createElement("div");
       probe.style.setProperty("position", "absolute");
       probe.style.setProperty("visibility", "hidden");
@@ -1644,8 +1610,31 @@ var GridBoard = class extends HTMLElement {
       this.append(probe);
       this.#stackWidth = probe.style.inlineSize ? probe.offsetWidth : 0;
       probe.remove();
+      if (!this.#stackWidth) {
+        console.warn(`Invalid stack-below length "${value}"`);
+      }
     }
-    this.#fitZoom();
+    this.#checkStacked();
+  }
+  /**
+   * Tracks whether the content box of the grid is narrower than its `stack-below`
+   * width, and ends edit mode when it becomes so.
+   * @returns {void}
+   */
+  #checkStacked() {
+    const style = getComputedStyle(this);
+    const width = this.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const stacked = width > 0 && width < this.#stackWidth;
+    if (stacked === this.#stacked) {
+      return;
+    }
+    const endedEditing = stacked && this.#editing;
+    this.#stacked = stacked;
+    this.toggleAttribute("data-grid-stacked", stacked);
+    if (endedEditing) {
+      this.removeAttribute("editing");
+    }
+    this.#emit("stackchange", { stacked, endedEditing });
   }
   /**
    * Adopts added items and forgets removed ones, also after an `innerHTML` reset.
@@ -1783,7 +1772,7 @@ var GridBoard = class extends HTMLElement {
     if (drag.mode === "move") {
       const x = drag.offsetX + dx - active.node.x * metrics.colStep;
       const y = drag.offsetY + dy - active.node.y * metrics.rowStep;
-      active.el.style.translate = `${(metrics.rtl ? -x : x) / metrics.scale}px ${y / metrics.scale}px`;
+      active.el.style.translate = `${metrics.rtl ? -x : x}px ${y}px`;
     }
   }
   /**

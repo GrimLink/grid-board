@@ -4,7 +4,6 @@
  * @property {number} top
  * @property {number} colStep Column width plus one gap.
  * @property {number} rowStep Row height plus one gap.
- * @property {number} scale Viewport pixels per CSS pixel of the grid, below 1 when it is zoomed out.
  * @property {boolean} rtl
  */
 export type GridMetrics = {
@@ -21,10 +20,6 @@ export type GridMetrics = {
      * Row height plus one gap.
      */
     rowStep: number;
-    /**
-     * Viewport pixels per CSS pixel of the grid, below 1 when it is zoomed out.
-     */
-    scale: number;
     rtl: boolean;
 };
 export type DragState = {
@@ -93,7 +88,7 @@ export declare const SCROLL_ZONE = 48;
 /** Fastest scroll while dragging, in pixels per frame, reached at the very edge. */
 export declare const SCROLL_SPEED = 16;
 /**
- * Measures the grid tracks of an element, in viewport pixels.
+ * Measures the grid tracks of an element.
  * @param {HTMLElement} grid
  * @param {number} columns
  * @returns {GridMetrics}

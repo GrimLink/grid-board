@@ -7,17 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-21
+
 ### Added
 
-- `--grid-zoom` custom property, set while zoomed out, so controls can keep their full size
+- `--grid-stack-columns`, to stack in more than one column, where an item of `w="1"` takes part of the row
+- `stacked` property and `data-grid-stacked` state, set below the `stack-below` width
+- `grid:stackchange` event, which tells when turning a screen ended edit mode
 
 ### Changed
 
-- Below the `stack-below` width, edit mode zooms the grid out instead of squeezing its columns, so items keep their wide screen shape
-
-### Fixed
-
-- Dragging and the slide animation in a zoomed grid
+- Edit mode is off below the `stack-below` width, as it squeezed every column into a narrow screen
+- The stacked layout is plain CSS on `grid-board[data-grid-stacked]`, instead of a container query added through a constructed stylesheet, so it is easy to replace
 
 ## 1.0.1 - 2026-12-18
 
