@@ -16,18 +16,11 @@ h2 {
 }
 
 /* The recipe from docs/styling.md */
-.dashboard {
-    container-type: inline-size;
+grid-board[data-grid-stacked] {
+    grid-template-rows: none;
+    grid-auto-rows: auto;
 }
 
-@container (inline-size < 600px) {
-    grid-board:not([editing]) {
-        grid-template-rows: none;
-        grid-auto-rows: auto;
-    }
-
-    grid-board:not([editing]) > [data-grid-item] {
-        grid-column: 1 / -1;
-        grid-row: auto;
-    }
+grid-board[data-grid-stacked] > [data-grid-item] {
+    grid-row: auto;
 }

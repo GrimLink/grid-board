@@ -845,28 +845,6 @@ var GridBoard = (() => {
       h: Number.isInteger(h) ? h : null
     };
   }
-  var stackSheets = /* @__PURE__ */ new WeakMap();
-  function addStackRule(root, value) {
-    if (!(root instanceof Document || root instanceof ShadowRoot)) {
-      return;
-    }
-    if (!/^\d+(\.\d+)?(px|rem|em|ch)$/.test(value)) {
-      console.warn(`Invalid stack-below length "${value}"`);
-      return;
-    }
-    let entry = stackSheets.get(root);
-    if (!entry) {
-      entry = { sheet: new CSSStyleSheet(), values: /* @__PURE__ */ new Set() };
-      root.adoptedStyleSheets = [...root.adoptedStyleSheets, entry.sheet];
-      stackSheets.set(root, entry);
-    }
-    if (!entry.values.has(value)) {
-      entry.values.add(value);
-      entry.sheet.insertRule(
-        `@container (inline-size < ${value}) { :where(${TAG}[stack-below="${value}"]:not([editing])) > :where([data-grid-item]) { grid-column: 1 / -1; grid-row: auto / span var(--h, 1); } }`
-      );
-    }
-  }
   var GridBoard = class extends HTMLElement {
     static observedAttributes = [
       "columns",
@@ -929,6 +907,18 @@ var GridBoard = (() => {
     #listening = false;
     /** @type {MutationObserver} */
     #mutations = new MutationObserver((records) => this.#onMutation(records));
+    /** @type {number} The `stack-below` width in CSS pixels, 0 when unset or invalid. */
+    #stackWidth = 0;
+    /** @type {boolean} */
+    #stacked = false;
+    /** @type {number} */
+    #stackFrame = 0;
+    // Ending edit mode changes the grid height, so check a frame later to avoid a resize observer loop error
+    /** @type {ResizeObserver} */
+    #resizes = new ResizeObserver(() => {
+      cancelAnimationFrame(this.#stackFrame);
+      this.#stackFrame = requestAnimationFrame(() => this.#checkStacked());
+    });
     connectedCallback() {
       if (!this.#listening) {
         this.#listening = true;
@@ -937,12 +927,15 @@ var GridBoard = (() => {
         );
       }
       this.#mutations.observe(this, { childList: true });
-      this.#addStackRule();
+      this.#resizes.observe(this);
+      this.#readStackWidth();
       this.#adopt([...this.children], { silent: true });
       this.#render();
     }
     disconnectedCallback() {
       this.#mutations.disconnect();
+      this.#resizes.disconnect();
+      cancelAnimationFrame(this.#stackFrame);
       this.#endPointer();
       this.#finish(false);
     }
@@ -967,14 +960,18 @@ var GridBoard = (() => {
           this.#render();
           break;
         case "editing":
-          this.#setEditing(flag(this, "editing"));
+          if (this.#stacked && flag(this, "editing")) {
+            this.removeAttribute("editing");
+          } else {
+            this.#setEditing(flag(this, "editing"));
+          }
           break;
         case "labels":
           this.#labels = parseLabels(value);
           this.#refreshLabels();
           break;
         case "stack-below":
-          this.#addStackRule();
+          this.#readStackWidth();
           break;
         default:
           this.#render();
@@ -994,6 +991,14 @@ var GridBoard = (() => {
      */
     get items() {
       return this.#engine.sorted().map((node) => node.el).filter((el) => el !== void 0);
+    }
+    /**
+     * Whether the grid is narrower than its `stack-below` width. Edit mode is off
+     * while stacked, and setting `editing` does nothing.
+     * @type {boolean}
+     */
+    get stacked() {
+      return this.#stacked;
     }
     /** @type {boolean} */
     get editing() {
@@ -1622,14 +1627,45 @@ var GridBoard = (() => {
       this.#render();
     }
     /**
-     * Makes sure the container query for the `stack-below` width exists.
+     * Resolves the `stack-below` length to CSS pixels, so it may use any unit.
      * @returns {void}
      */
-    #addStackRule() {
+    #readStackWidth() {
       const value = this.getAttribute("stack-below")?.trim();
+      this.#stackWidth = 0;
       if (value && this.isConnected) {
-        addStackRule(this.getRootNode(), value);
+        const probe = document.createElement("div");
+        probe.style.setProperty("position", "absolute");
+        probe.style.setProperty("visibility", "hidden");
+        probe.style.setProperty("inline-size", value);
+        this.append(probe);
+        this.#stackWidth = probe.style.inlineSize ? probe.offsetWidth : 0;
+        probe.remove();
+        if (!this.#stackWidth) {
+          console.warn(`Invalid stack-below length "${value}"`);
+        }
       }
+      this.#checkStacked();
+    }
+    /**
+     * Tracks whether the content box of the grid is narrower than its `stack-below`
+     * width, and ends edit mode when it becomes so.
+     * @returns {void}
+     */
+    #checkStacked() {
+      const style = getComputedStyle(this);
+      const width = this.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const stacked = width > 0 && width < this.#stackWidth;
+      if (stacked === this.#stacked) {
+        return;
+      }
+      const endedEditing = stacked && this.#editing;
+      this.#stacked = stacked;
+      this.toggleAttribute("data-grid-stacked", stacked);
+      if (endedEditing) {
+        this.removeAttribute("editing");
+      }
+      this.#emit("stackchange", { stacked, endedEditing });
     }
     /**
      * Adopts added items and forgets removed ones, also after an `innerHTML` reset.

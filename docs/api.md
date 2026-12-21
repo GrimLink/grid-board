@@ -4,13 +4,14 @@ Script the grid through its properties and methods, and follow every change with
 
 ## Properties
 
-| Property  | Type            | Description                                                                 |
-| --------- | --------------- | --------------------------------------------------------------------------- |
-| `editing` | `boolean`       | Reflects the `editing` attribute                                            |
-| `columns` | `number`        | Reflects the `columns` attribute                                            |
-| `labels`  | `object`        | The current strings. Set a partial object to change some                    |
-| `items`   | `HTMLElement[]` | Items in reading order, read only                                           |
-| `engine`  | `GridEngine`    | The layout engine, read only. Change the layout through the element methods |
+| Property  | Type            | Description                                                                                          |
+| --------- | --------------- | ---------------------------------------------------------------------------------------------------- |
+| `editing` | `boolean`       | Reflects the `editing` attribute                                                                     |
+| `stacked` | `boolean`       | Whether the grid is narrower than its `stack-below` width, read only. Edit mode is off while stacked |
+| `columns` | `number`        | Reflects the `columns` attribute                                                                     |
+| `labels`  | `object`        | The current strings. Set a partial object to change some                                             |
+| `items`   | `HTMLElement[]` | Items in reading order, read only                                                                    |
+| `engine`  | `GridEngine`    | The layout engine, read only. Change the layout through the element methods                          |
 
 ## Methods
 
@@ -39,13 +40,14 @@ grid.load(JSON.parse(localStorage.getItem("layout") ?? "[]"));
 
 All events bubble and are prefixed with `grid:`.
 
-| Event                                | Detail                | When                    |
-| ------------------------------------ | --------------------- | ----------------------- |
-| `grid:added`                         | `{ items }`           | Items joined the layout |
-| `grid:removed`                       | `{ items }`           | Items left the layout   |
-| `grid:change`                        | `{ items }`           | Items moved or resized  |
-| `grid:movestart`, `grid:resizestart` | `{ item }`            | A pointer drag starts   |
-| `grid:moveend`, `grid:resizeend`     | `{ item, cancelled }` | A pointer drag ends     |
+| Event                                | Detail                      | When                                     |
+| ------------------------------------ | --------------------------- | ---------------------------------------- |
+| `grid:added`                         | `{ items }`                 | Items joined the layout                  |
+| `grid:removed`                       | `{ items }`                 | Items left the layout                    |
+| `grid:change`                        | `{ items }`                 | Items moved or resized                   |
+| `grid:movestart`, `grid:resizestart` | `{ item }`                  | A pointer drag starts                    |
+| `grid:moveend`, `grid:resizeend`     | `{ item, cancelled }`       | A pointer drag ends                      |
+| `grid:stackchange`                   | `{ stacked, endedEditing }` | The grid crossed its `stack-below` width |
 
 `items` holds layout nodes (`{ id, el, x, y, w, h }`), `item` is the element.
 

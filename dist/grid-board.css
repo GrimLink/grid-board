@@ -213,11 +213,16 @@
 }
 
 /*
- * The grid is the query container for its items. The element adds the
- * @container rule for its stack-below value, since a query cannot read an attribute.
+ * The element sets data-grid-stacked below its stack-below width, where edit mode is off.
+ * Items flow in reading order, and an item narrower than the stack columns keeps its width.
  */
-:where(grid-board[stack-below]) {
-    container-type: inline-size;
+:where(grid-board[data-grid-stacked]) {
+    grid-template-columns: repeat(var(--grid-stack-columns, 1), minmax(0, 1fr));
+}
+
+:where(grid-board[data-grid-stacked]) > :where([data-grid-item]) {
+    grid-column: auto / span min(var(--w, 1), var(--grid-stack-columns, 1));
+    grid-row: auto / span var(--h, 1);
 }
 
 :where(grid-board:not([editing])) > :where([data-grid-cells]) {

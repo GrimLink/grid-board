@@ -47,11 +47,8 @@ test("works without unsafe-inline styles or scripts", async ({ page }) => {
 
     await grid.evaluate((el) => el.removeAttribute("editing"));
     await page.setViewportSize({ width: 380, height: 800 });
-    await expect(alpha).toHaveCSS("grid-column-start", "1");
-    await expect(page.locator('[data-grid-item="b"]')).toHaveCSS(
-        "grid-column-start",
-        "1",
-    );
+    await expect(grid).toHaveAttribute("data-grid-stacked", "");
+    await expect(alpha).toHaveCSS("grid-column-end", "span 1");
 
     expect(await violations(page)).toEqual([]);
 });

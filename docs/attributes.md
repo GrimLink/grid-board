@@ -4,16 +4,16 @@ The grid and its items are set up with HTML attributes, so a layout works withou
 
 ## Grid attributes
 
-| Attribute       | Default   | Description                                                                                           |
-| --------------- | --------- | ----------------------------------------------------------------------------------------------------- |
-| `columns`       | `12`      | Number of columns                                                                                     |
-| `max-row`       | none      | Maximum number of rows. Items that do not fit are not added                                           |
-| `min-row`       | `1`       | Minimum number of rows the grid renders, even when empty                                              |
-| `editing`       | off       | Makes the items movable and resizable                                                                 |
-| `labels`        | English   | JSON with the strings to translate, see [Labels](labels.md)                                           |
-| `stack-below`   | none      | Stacks the items in one column below this width, see [Stacking](styling.md#stacking-on-small-screens) |
-| `inert-content` | `true`    | Set to `false` to keep item content interactive while editing                                         |
-| `resize-edges`  | all eight | Edges and corners that get a resize handle, such as `se e s`                                          |
+| Attribute       | Default   | Description                                                                                                                   |
+| --------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `columns`       | `12`      | Number of columns                                                                                                             |
+| `max-row`       | none      | Maximum number of rows. Items that do not fit are not added                                                                   |
+| `min-row`       | `1`       | Minimum number of rows the grid renders, even when empty                                                                      |
+| `editing`       | off       | Makes the items movable and resizable                                                                                         |
+| `labels`        | English   | JSON with the strings to translate, see [Labels](labels.md)                                                                   |
+| `stack-below`   | none      | Stacks the items in one column below this width, where edit mode is off, see [Stacking](styling.md#stacking-on-small-screens) |
+| `inert-content` | `true`    | Set to `false` to keep item content interactive while editing                                                                 |
+| `resize-edges`  | all eight | Edges and corners that get a resize handle, such as `se e s`                                                                  |
 
 ## Item attributes
 

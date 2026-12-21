@@ -299,6 +299,10 @@ test.describe("view mode", () => {
         page,
     }) => {
         await page.setViewportSize({ width: 320, height: 800 });
+        await expect(page.locator("grid-board")).toHaveAttribute(
+            "data-grid-stacked",
+            "",
+        );
 
         const boxes = await page
             .locator("grid-board > [data-grid-item]")
@@ -321,21 +325,71 @@ test.describe("view mode", () => {
         ).toBe(true);
     });
 
-    test("at 320 pixels wide in edit mode there is no horizontal scroll", async ({
+    test("--grid-stack-columns keeps narrow items side by side", async ({
         page,
     }) => {
         await page.setViewportSize({ width: 320, height: 800 });
         await page
             .locator("grid-board")
-            .evaluate((el) => el.setAttribute("editing", ""));
+            .evaluate((el) =>
+                el.style.setProperty("--grid-stack-columns", "2"),
+            );
 
+        const grid = await page.locator("grid-board").boundingBox();
+        const a = await page.locator('[data-grid-item="a"]').boundingBox();
+        const c = await page.locator('[data-grid-item="c"]').boundingBox();
+
+        expect(a?.width).toBeCloseTo(grid?.width ?? 0, 0);
+        expect(c?.width).toBeLessThan((grid?.width ?? 0) / 2);
+        expect(c?.x).toBeCloseTo(grid?.x ?? 0, 0);
+    });
+
+    test("edit mode cannot be turned on while stacked", async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 800 });
+        const grid = page.locator("grid-board");
+
+        await expect(grid).toHaveAttribute("data-grid-stacked", "");
+        await grid.evaluate((el) => {
+            el.editing = true;
+        });
+
+        await expect(grid).not.toHaveAttribute("editing");
         expect(
-            await page.evaluate(
-                () =>
-                    document.documentElement.scrollWidth <=
-                    document.documentElement.clientWidth,
+            await grid.evaluate(
+                (/** @type {any} */ el) => el.stacked && !el.editing,
             ),
         ).toBe(true);
+        await expect(page.locator("[data-grid-cells]")).toHaveCount(0);
+    });
+
+    test("narrowing below stack-below ends edit mode and says so", async ({
+        page,
+    }) => {
+        const grid = page.locator("grid-board");
+
+        await grid.evaluate((el) => {
+            window.stackEvents = [];
+            el.addEventListener("grid:stackchange", (event) =>
+                window.stackEvents.push(
+                    /** @type {CustomEvent} */ (event).detail,
+                ),
+            );
+            el.setAttribute("editing", "");
+        });
+        await expect(grid).not.toHaveAttribute("data-grid-stacked");
+
+        await page.setViewportSize({ width: 320, height: 800 });
+        await expect(grid).not.toHaveAttribute("editing");
+        await expect(grid).toHaveAttribute("data-grid-stacked", "");
+
+        await page.setViewportSize({ width: 900, height: 800 });
+        await expect(grid).not.toHaveAttribute("data-grid-stacked");
+        await expect(grid).not.toHaveAttribute("editing");
+
+        expect(await page.evaluate(() => window.stackEvents)).toEqual([
+            { stacked: true, endedEditing: true },
+            { stacked: false, endedEditing: false },
+        ]);
     });
 });
 

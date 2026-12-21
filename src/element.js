@@ -134,44 +134,6 @@ function parseSize(value) {
     };
 }
 
-/** @type {WeakMap<Document|ShadowRoot, {sheet: CSSStyleSheet, values: Set<string>}>} */
-const stackSheets = new WeakMap();
-
-/**
- * Adds the container query for a `stack-below` value to the stylesheet of a
- * document or shadow root. Container queries cannot read attribute values or
- * custom properties, so each distinct value gets its own rule, shared by every grid using it.
- * @param {Node} root
- * @param {string} value A CSS length, such as `40rem`.
- * @returns {void}
- */
-function addStackRule(root, value) {
-    if (!(root instanceof Document || root instanceof ShadowRoot)) {
-        return;
-    }
-
-    if (!/^\d+(\.\d+)?(px|rem|em|ch)$/.test(value)) {
-        console.warn(`Invalid stack-below length "${value}"`);
-
-        return;
-    }
-
-    let entry = stackSheets.get(root);
-
-    if (!entry) {
-        entry = { sheet: new CSSStyleSheet(), values: new Set() };
-        root.adoptedStyleSheets = [...root.adoptedStyleSheets, entry.sheet];
-        stackSheets.set(root, entry);
-    }
-
-    if (!entry.values.has(value)) {
-        entry.values.add(value);
-        entry.sheet.insertRule(
-            `@container (inline-size < ${value}) { :where(${TAG}[stack-below="${value}"]:not([editing])) > :where([data-grid-item]) { grid-column: 1 / -1; grid-row: auto / span var(--h, 1); } }`,
-        );
-    }
-}
-
 /**
  * Accessible dashboard grid. Lays out `[data-grid-item]` children on a CSS grid
  * and lets them be moved and resized with a pointer, a single click or the keyboard.
@@ -183,6 +145,7 @@ function addStackRule(root, value) {
  * @fires CustomEvent#grid:moveend
  * @fires CustomEvent#grid:resizestart
  * @fires CustomEvent#grid:resizeend
+ * @fires CustomEvent#grid:stackchange
  */
 export class GridBoard extends HTMLElement {
     static observedAttributes = [
@@ -247,6 +210,18 @@ export class GridBoard extends HTMLElement {
     #listening = false;
     /** @type {MutationObserver} */
     #mutations = new MutationObserver((records) => this.#onMutation(records));
+    /** @type {number} The `stack-below` width in CSS pixels, 0 when unset or invalid. */
+    #stackWidth = 0;
+    /** @type {boolean} */
+    #stacked = false;
+    /** @type {number} */
+    #stackFrame = 0;
+    // Ending edit mode changes the grid height, so check a frame later to avoid a resize observer loop error
+    /** @type {ResizeObserver} */
+    #resizes = new ResizeObserver(() => {
+        cancelAnimationFrame(this.#stackFrame);
+        this.#stackFrame = requestAnimationFrame(() => this.#checkStacked());
+    });
 
     connectedCallback() {
         if (!this.#listening) {
@@ -257,13 +232,16 @@ export class GridBoard extends HTMLElement {
         }
 
         this.#mutations.observe(this, { childList: true });
-        this.#addStackRule();
+        this.#resizes.observe(this);
+        this.#readStackWidth();
         this.#adopt([...this.children], { silent: true });
         this.#render();
     }
 
     disconnectedCallback() {
         this.#mutations.disconnect();
+        this.#resizes.disconnect();
+        cancelAnimationFrame(this.#stackFrame);
         this.#endPointer();
         this.#finish(false);
     }
@@ -290,14 +268,18 @@ export class GridBoard extends HTMLElement {
                 this.#render();
                 break;
             case "editing":
-                this.#setEditing(flag(this, "editing"));
+                if (this.#stacked && flag(this, "editing")) {
+                    this.removeAttribute("editing");
+                } else {
+                    this.#setEditing(flag(this, "editing"));
+                }
                 break;
             case "labels":
                 this.#labels = parseLabels(value);
                 this.#refreshLabels();
                 break;
             case "stack-below":
-                this.#addStackRule();
+                this.#readStackWidth();
                 break;
             default:
                 this.#render();
@@ -322,6 +304,15 @@ export class GridBoard extends HTMLElement {
             .sorted()
             .map((node) => node.el)
             .filter((el) => el !== undefined);
+    }
+
+    /**
+     * Whether the grid is narrower than its `stack-below` width. Edit mode is off
+     * while stacked, and setting `editing` does nothing.
+     * @type {boolean}
+     */
+    get stacked() {
+        return this.#stacked;
     }
 
     /** @type {boolean} */
@@ -1140,15 +1131,59 @@ export class GridBoard extends HTMLElement {
     }
 
     /**
-     * Makes sure the container query for the `stack-below` width exists.
+     * Resolves the `stack-below` length to CSS pixels, so it may use any unit.
      * @returns {void}
      */
-    #addStackRule() {
+    #readStackWidth() {
         const value = this.getAttribute("stack-below")?.trim();
 
+        this.#stackWidth = 0;
+
         if (value && this.isConnected) {
-            addStackRule(this.getRootNode(), value);
+            const probe = document.createElement("div");
+
+            probe.style.setProperty("position", "absolute");
+            probe.style.setProperty("visibility", "hidden");
+            probe.style.setProperty("inline-size", value);
+            this.append(probe);
+            this.#stackWidth = probe.style.inlineSize ? probe.offsetWidth : 0;
+            probe.remove();
+
+            if (!this.#stackWidth) {
+                console.warn(`Invalid stack-below length "${value}"`);
+            }
         }
+
+        this.#checkStacked();
+    }
+
+    /**
+     * Tracks whether the content box of the grid is narrower than its `stack-below`
+     * width, and ends edit mode when it becomes so.
+     * @returns {void}
+     */
+    #checkStacked() {
+        const style = getComputedStyle(this);
+        const width =
+            this.clientWidth -
+            parseFloat(style.paddingLeft) -
+            parseFloat(style.paddingRight);
+        const stacked = width > 0 && width < this.#stackWidth;
+
+        if (stacked === this.#stacked) {
+            return;
+        }
+
+        const endedEditing = stacked && this.#editing;
+
+        this.#stacked = stacked;
+        this.toggleAttribute("data-grid-stacked", stacked);
+
+        if (endedEditing) {
+            this.removeAttribute("editing");
+        }
+
+        this.#emit("stackchange", { stacked, endedEditing });
     }
 
     /**

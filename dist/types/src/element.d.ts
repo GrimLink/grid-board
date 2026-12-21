@@ -69,6 +69,7 @@ export type Action = {
  * @fires CustomEvent#grid:moveend
  * @fires CustomEvent#grid:resizestart
  * @fires CustomEvent#grid:resizeend
+ * @fires CustomEvent#grid:stackchange
  */
 export declare class GridBoard extends HTMLElement {
     #private;
@@ -93,6 +94,12 @@ export declare class GridBoard extends HTMLElement {
      * @type {HTMLElement[]}
      */
     get items(): HTMLElement[];
+    /**
+     * Whether the grid is narrower than its `stack-below` width. Edit mode is off
+     * while stacked, and setting `editing` does nothing.
+     * @type {boolean}
+     */
+    get stacked(): boolean;
     /** @type {boolean} */
     get editing(): boolean;
     set editing(value: boolean);
