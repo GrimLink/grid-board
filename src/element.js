@@ -210,7 +210,7 @@ export class GridBoard extends HTMLElement {
     #listening = false;
     /** @type {MutationObserver} */
     #mutations = new MutationObserver((records) => this.#onMutation(records));
-    /** @type {number} The `stack-below` width in CSS pixels, 0 when unset or invalid. */
+    /** @type {number|null} The `stack-below` width in CSS pixels, 0 when unset or invalid, null until a hidden grid shows. */
     #stackWidth = 0;
     /** @type {boolean} */
     #stacked = false;
@@ -1140,6 +1140,12 @@ export class GridBoard extends HTMLElement {
         this.#stackWidth = 0;
 
         if (value && this.isConnected) {
+            // A hidden grid measures 0, so wait for the resize observer to report it shown
+            if (!this.getClientRects().length) {
+                this.#stackWidth = null;
+                return;
+            }
+
             const probe = document.createElement("div");
 
             probe.style.setProperty("position", "absolute");
@@ -1168,6 +1174,14 @@ export class GridBoard extends HTMLElement {
             this.clientWidth -
             parseFloat(style.paddingLeft) -
             parseFloat(style.paddingRight);
+
+        if (this.#stackWidth === null) {
+            if (width > 0) {
+                this.#readStackWidth();
+            }
+            return;
+        }
+
         const stacked = width > 0 && width < this.#stackWidth;
 
         if (stacked === this.#stacked) {

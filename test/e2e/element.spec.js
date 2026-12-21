@@ -329,6 +329,10 @@ test.describe("view mode", () => {
         page,
     }) => {
         await page.setViewportSize({ width: 320, height: 800 });
+        await expect(page.locator("grid-board")).toHaveAttribute(
+            "data-grid-stacked",
+            "",
+        );
         await page
             .locator("grid-board")
             .evaluate((el) =>
@@ -390,6 +394,30 @@ test.describe("view mode", () => {
             { stacked: true, endedEditing: true },
             { stacked: false, endedEditing: false },
         ]);
+    });
+
+    test("a grid connected while hidden stacks once it shows", async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 320, height: 800 });
+        await page.evaluate(() => {
+            const host = document.createElement("div");
+            host.id = "hidden-host";
+            host.hidden = true;
+            host.innerHTML =
+                '<grid-board columns="4" stack-below="400px"><div data-grid-item="h"></div></grid-board>';
+            document.body.append(host);
+        });
+
+        const grid = page.locator("#hidden-host grid-board");
+
+        await expect(grid).not.toHaveAttribute("data-grid-stacked");
+        await page.evaluate(() => {
+            /** @type {HTMLElement} */ (
+                document.getElementById("hidden-host")
+            ).hidden = false;
+        });
+        await expect(grid).toHaveAttribute("data-grid-stacked", "");
     });
 });
 
