@@ -112,6 +112,8 @@
     z-index: 4;
     box-sizing: border-box;
     touch-action: none;
+    /* A zoomed out grid keeps full size grips, so they stay easy to hit */
+    zoom: calc(1 / var(--grid-zoom, 1));
 }
 
 :where(grid-board) :where([data-grid-edge="n"], [data-grid-edge="s"]) {

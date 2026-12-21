@@ -696,17 +696,19 @@ var GridBoard = (() => {
   function measure(grid, columns) {
     const style = getComputedStyle(grid);
     const rect = grid.getBoundingClientRect();
+    const scale = grid.offsetWidth ? rect.width / grid.offsetWidth : 1;
     const rtl = style.direction === "rtl";
-    const contentLeft = rect.left + grid.clientLeft + parseFloat(style.paddingLeft);
-    const width = grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const columnGap = parseFloat(style.columnGap) || 0;
-    const rowGap = parseFloat(style.rowGap) || 0;
-    const firstRow = parseFloat(style.gridTemplateRows) || parseFloat(style.gridAutoRows) || 0;
+    const contentLeft = rect.left + (grid.clientLeft + parseFloat(style.paddingLeft)) * scale;
+    const width = (grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) * scale;
+    const columnGap = (parseFloat(style.columnGap) || 0) * scale;
+    const rowGap = (parseFloat(style.rowGap) || 0) * scale;
+    const firstRow = (parseFloat(style.gridTemplateRows) || parseFloat(style.gridAutoRows) || 0) * scale;
     return {
       left: rtl ? contentLeft + width : contentLeft,
-      top: rect.top + grid.clientTop + parseFloat(style.paddingTop),
+      top: rect.top + (grid.clientTop + parseFloat(style.paddingTop)) * scale,
       colStep: (width - columnGap * (columns - 1)) / columns + columnGap,
       rowStep: firstRow + rowGap,
+      scale,
       rtl
     };
   }
@@ -929,6 +931,16 @@ var GridBoard = (() => {
     #listening = false;
     /** @type {MutationObserver} */
     #mutations = new MutationObserver((records) => this.#onMutation(records));
+    /** @type {number} The `stack-below` width in CSS pixels, 0 when unset or invalid. */
+    #stackWidth = 0;
+    /** @type {number} */
+    #zoomFrame = 0;
+    // Zooming resizes the grid again, so refit a frame later to avoid a resize observer loop error
+    /** @type {ResizeObserver} */
+    #resizes = new ResizeObserver(() => {
+      cancelAnimationFrame(this.#zoomFrame);
+      this.#zoomFrame = requestAnimationFrame(() => this.#fitZoom());
+    });
     connectedCallback() {
       if (!this.#listening) {
         this.#listening = true;
@@ -937,12 +949,15 @@ var GridBoard = (() => {
         );
       }
       this.#mutations.observe(this, { childList: true });
+      this.#resizes.observe(this);
       this.#addStackRule();
       this.#adopt([...this.children], { silent: true });
       this.#render();
     }
     disconnectedCallback() {
       this.#mutations.disconnect();
+      this.#resizes.disconnect();
+      cancelAnimationFrame(this.#zoomFrame);
       this.#endPointer();
       this.#finish(false);
     }
@@ -1463,7 +1478,7 @@ var GridBoard = (() => {
     /**
      * Slides an element from its previous box to its current one (FLIP).
      * A running slide is replaced, starting from where the element is on screen.
-     * @param {Element} el
+     * @param {HTMLElement} el
      * @param {DOMRect} before
      * @param {{duration: number, easing: string}} motion
      * @returns {void}
@@ -1473,13 +1488,17 @@ var GridBoard = (() => {
       const after = el.getBoundingClientRect();
       const dx = before.left - after.left;
       const dy = before.top - after.top;
+      const scale = el.offsetWidth ? after.width / el.offsetWidth : 1;
       if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
         return;
       }
       this.#animations.set(
         el,
         el.animate(
-          [{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }],
+          [
+            { translate: `${dx / scale}px ${dy / scale}px` },
+            { translate: "0px 0px" }
+          ],
           motion
         )
       );
@@ -1620,16 +1639,44 @@ var GridBoard = (() => {
       }
       this.#refreshLabels();
       this.#render();
+      this.#fitZoom();
     }
     /**
-     * Makes sure the container query for the `stack-below` width exists.
+     * While editing a grid narrower than its `stack-below` width, lays it out at
+     * that width and zooms it down to fit, so items keep their wide screen shape.
+     * Sets `--grid-zoom` for controls that should keep their full size.
+     * @returns {void}
+     */
+    #fitZoom() {
+      const width = this.#editing ? this.#stackWidth : 0;
+      this.style.removeProperty("zoom");
+      this.style.removeProperty("--grid-zoom");
+      const available = width ? this.offsetWidth : 0;
+      const zoom = available && available < width ? available / width : 1;
+      if (zoom < 1) {
+        this.style.setProperty("zoom", String(zoom));
+        this.style.setProperty("--grid-zoom", String(zoom));
+      }
+    }
+    /**
+     * Makes sure the container query for the `stack-below` width exists, and
+     * resolves that width to CSS pixels for the zoom while editing.
      * @returns {void}
      */
     #addStackRule() {
       const value = this.getAttribute("stack-below")?.trim();
+      this.#stackWidth = 0;
       if (value && this.isConnected) {
         addStackRule(this.getRootNode(), value);
+        const probe = document.createElement("div");
+        probe.style.setProperty("position", "absolute");
+        probe.style.setProperty("visibility", "hidden");
+        probe.style.setProperty("inline-size", value);
+        this.append(probe);
+        this.#stackWidth = probe.style.inlineSize ? probe.offsetWidth : 0;
+        probe.remove();
       }
+      this.#fitZoom();
     }
     /**
      * Adopts added items and forgets removed ones, also after an `innerHTML` reset.
@@ -1767,7 +1814,7 @@ var GridBoard = (() => {
       if (drag.mode === "move") {
         const x = drag.offsetX + dx - active.node.x * metrics.colStep;
         const y = drag.offsetY + dy - active.node.y * metrics.rowStep;
-        active.el.style.translate = `${metrics.rtl ? -x : x}px ${y}px`;
+        active.el.style.translate = `${(metrics.rtl ? -x : x) / metrics.scale}px ${y / metrics.scale}px`;
       }
     }
     /**

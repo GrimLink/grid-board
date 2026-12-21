@@ -4,6 +4,7 @@
  * @property {number} top
  * @property {number} colStep Column width plus one gap.
  * @property {number} rowStep Row height plus one gap.
+ * @property {number} scale Viewport pixels per CSS pixel of the grid, below 1 when it is zoomed out.
  * @property {boolean} rtl
  */
 
@@ -48,7 +49,7 @@ export const SCROLL_ZONE = 48;
 export const SCROLL_SPEED = 16;
 
 /**
- * Measures the grid tracks of an element.
+ * Measures the grid tracks of an element, in viewport pixels.
  * @param {HTMLElement} grid
  * @param {number} columns
  * @returns {GridMetrics}
@@ -56,25 +57,29 @@ export const SCROLL_SPEED = 16;
 export function measure(grid, columns) {
     const style = getComputedStyle(grid);
     const rect = grid.getBoundingClientRect();
+    // Zoom shrinks the rect, but client sizes and computed lengths stay unzoomed
+    const scale = grid.offsetWidth ? rect.width / grid.offsetWidth : 1;
     const rtl = style.direction === "rtl";
     const contentLeft =
-        rect.left + grid.clientLeft + parseFloat(style.paddingLeft);
+        rect.left + (grid.clientLeft + parseFloat(style.paddingLeft)) * scale;
     const width =
-        grid.clientWidth -
-        parseFloat(style.paddingLeft) -
-        parseFloat(style.paddingRight);
-    const columnGap = parseFloat(style.columnGap) || 0;
-    const rowGap = parseFloat(style.rowGap) || 0;
+        (grid.clientWidth -
+            parseFloat(style.paddingLeft) -
+            parseFloat(style.paddingRight)) *
+        scale;
+    const columnGap = (parseFloat(style.columnGap) || 0) * scale;
+    const rowGap = (parseFloat(style.rowGap) || 0) * scale;
     const firstRow =
-        parseFloat(style.gridTemplateRows) ||
-        parseFloat(style.gridAutoRows) ||
-        0;
+        (parseFloat(style.gridTemplateRows) ||
+            parseFloat(style.gridAutoRows) ||
+            0) * scale;
 
     return {
         left: rtl ? contentLeft + width : contentLeft,
-        top: rect.top + grid.clientTop + parseFloat(style.paddingTop),
+        top: rect.top + (grid.clientTop + parseFloat(style.paddingTop)) * scale,
         colStep: (width - columnGap * (columns - 1)) / columns + columnGap,
         rowStep: firstRow + rowGap,
+        scale,
         rtl,
     };
 }

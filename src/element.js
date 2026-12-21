@@ -247,6 +247,16 @@ export class GridBoard extends HTMLElement {
     #listening = false;
     /** @type {MutationObserver} */
     #mutations = new MutationObserver((records) => this.#onMutation(records));
+    /** @type {number} The `stack-below` width in CSS pixels, 0 when unset or invalid. */
+    #stackWidth = 0;
+    /** @type {number} */
+    #zoomFrame = 0;
+    // Zooming resizes the grid again, so refit a frame later to avoid a resize observer loop error
+    /** @type {ResizeObserver} */
+    #resizes = new ResizeObserver(() => {
+        cancelAnimationFrame(this.#zoomFrame);
+        this.#zoomFrame = requestAnimationFrame(() => this.#fitZoom());
+    });
 
     connectedCallback() {
         if (!this.#listening) {
@@ -257,6 +267,7 @@ export class GridBoard extends HTMLElement {
         }
 
         this.#mutations.observe(this, { childList: true });
+        this.#resizes.observe(this);
         this.#addStackRule();
         this.#adopt([...this.children], { silent: true });
         this.#render();
@@ -264,6 +275,8 @@ export class GridBoard extends HTMLElement {
 
     disconnectedCallback() {
         this.#mutations.disconnect();
+        this.#resizes.disconnect();
+        cancelAnimationFrame(this.#zoomFrame);
         this.#endPointer();
         this.#finish(false);
     }
@@ -836,7 +849,7 @@ export class GridBoard extends HTMLElement {
         this.#announcer.ensure(this.#labels);
 
         const motion = this.#motion();
-        /** @type {Array<[Element, DOMRect]>} */
+        /** @type {Array<[HTMLElement, DOMRect]>} */
         const moving = [];
         const dragged = this.#active?.mode === "move" ? this.#active.el : null;
 
@@ -940,7 +953,7 @@ export class GridBoard extends HTMLElement {
     /**
      * Slides an element from its previous box to its current one (FLIP).
      * A running slide is replaced, starting from where the element is on screen.
-     * @param {Element} el
+     * @param {HTMLElement} el
      * @param {DOMRect} before
      * @param {{duration: number, easing: string}} motion
      * @returns {void}
@@ -951,6 +964,8 @@ export class GridBoard extends HTMLElement {
         const after = el.getBoundingClientRect();
         const dx = before.left - after.left;
         const dy = before.top - after.top;
+        // Translate is in CSS pixels of the element, the rects in viewport pixels
+        const scale = el.offsetWidth ? after.width / el.offsetWidth : 1;
 
         if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
             return;
@@ -959,7 +974,10 @@ export class GridBoard extends HTMLElement {
         this.#animations.set(
             el,
             el.animate(
-                [{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }],
+                [
+                    { translate: `${dx / scale}px ${dy / scale}px` },
+                    { translate: "0px 0px" },
+                ],
                 motion,
             ),
         );
@@ -1137,18 +1155,56 @@ export class GridBoard extends HTMLElement {
 
         this.#refreshLabels();
         this.#render();
+        this.#fitZoom();
     }
 
     /**
-     * Makes sure the container query for the `stack-below` width exists.
+     * While editing a grid narrower than its `stack-below` width, lays it out at
+     * that width and zooms it down to fit, so items keep their wide screen shape.
+     * Sets `--grid-zoom` for controls that should keep their full size.
+     * @returns {void}
+     */
+    #fitZoom() {
+        const width = this.#editing ? this.#stackWidth : 0;
+
+        // Measure unzoomed, so the room the grid gets includes its own max-inline-size
+        this.style.removeProperty("zoom");
+        this.style.removeProperty("--grid-zoom");
+
+        const available = width ? this.offsetWidth : 0;
+
+        const zoom = available && available < width ? available / width : 1;
+
+        if (zoom < 1) {
+            this.style.setProperty("zoom", String(zoom));
+            this.style.setProperty("--grid-zoom", String(zoom));
+        }
+    }
+
+    /**
+     * Makes sure the container query for the `stack-below` width exists, and
+     * resolves that width to CSS pixels for the zoom while editing.
      * @returns {void}
      */
     #addStackRule() {
         const value = this.getAttribute("stack-below")?.trim();
 
+        this.#stackWidth = 0;
+
         if (value && this.isConnected) {
             addStackRule(this.getRootNode(), value);
+
+            const probe = document.createElement("div");
+
+            probe.style.setProperty("position", "absolute");
+            probe.style.setProperty("visibility", "hidden");
+            probe.style.setProperty("inline-size", value);
+            this.append(probe);
+            this.#stackWidth = probe.style.inlineSize ? probe.offsetWidth : 0;
+            probe.remove();
         }
+
+        this.#fitZoom();
     }
 
     /**
@@ -1331,7 +1387,7 @@ export class GridBoard extends HTMLElement {
             const x = drag.offsetX + dx - active.node.x * metrics.colStep;
             const y = drag.offsetY + dy - active.node.y * metrics.rowStep;
 
-            active.el.style.translate = `${metrics.rtl ? -x : x}px ${y}px`;
+            active.el.style.translate = `${(metrics.rtl ? -x : x) / metrics.scale}px ${y / metrics.scale}px`;
         }
     }
 

@@ -54,13 +54,35 @@ With Tailwind CSS v4, import the grid CSS into a cascade layer. Tailwind utiliti
 
 ## Stacking on small screens
 
-With `stack-below="40rem"`, items stack in one column in reading order when the grid is narrower than that, in view mode only. This is a CSS container query on the grid. A query cannot read an attribute, so the element adds one shared rule per distinct value.
+With `stack-below="40rem"`, items stack in one column in reading order when the grid is narrower than that. This is a CSS container query on the grid. A query cannot read an attribute, so the element adds one shared rule per distinct value.
 
 Stacked items keep their row span, so each one is still `h` cells tall.
 
+### Editing on small screens
+
+Edit mode never stacks, as moving and resizing need the cells. Below the `stack-below` width, the grid is instead laid out at that width while editing and zoomed out to fit, so each item looks like a small copy of its wide screen version. The zoom follows the grid width, so turning a phone while editing just rescales it. Keep the value at or below any `max-inline-size` of the grid.
+
+While zoomed, the grid sets `--grid-zoom` to the zoom factor. The resize grips undo it, so they keep their full size. Do the same for your own controls inside the items:
+
+```css
+.item-actions {
+    zoom: calc(1 / var(--grid-zoom, 1));
+}
+```
+
+To not allow editing on small screens at all, hide the button that turns on edit mode, and turn it off when the screen gets narrow while editing:
+
+```js
+const narrow = matchMedia("(width < 40rem)");
+
+narrow.addEventListener("change", () => {
+    if (narrow.matches) grid.editing = false;
+});
+```
+
 ### Stacking with content height
 
-To let stacked items take the height of their content, skip `stack-below` and write the rule yourself. The grid rows have to switch to `auto`, and a container query cannot restyle its own container, so put the query on a parent of the grid:
+To let stacked items take the height of their content, add your own rule next to `stack-below`. The grid rows have to switch to `auto`, and a container query cannot restyle its own container, so put the query on a parent of the grid. Your rule is more specific than the built in one, so it wins, while `stack-below` still zooms edit mode:
 
 ```css
 .dashboard {
@@ -80,7 +102,7 @@ To let stacked items take the height of their content, skip `stack-below` and wr
 }
 ```
 
-Items then stack in reading order and ignore their `h`. Edit mode keeps the cell layout, so moving and resizing work as on a wide screen.
+Items then stack in reading order and ignore their `h`.
 
 ## Content Security Policy
 

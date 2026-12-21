@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+- `--grid-zoom` custom property, set while zoomed out, so controls can keep their full size
+
+### Changed
+
+- Below the `stack-below` width, edit mode zooms the grid out instead of squeezing its columns, so items keep their wide screen shape
+
+### Fixed
+
+- Dragging and the slide animation in a zoomed grid
+
 ## 1.0.1 - 2026-12-18
 
 ### Added
